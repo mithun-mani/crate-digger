@@ -1,0 +1,13 @@
+# Copy to config.toml (git-ignored) and fill in what you have.
+# Environment variables with the same names in upper case take priority.
+
+# MusicBrainz asks every client to include contact details (email or URL).
+contact = ""
+
+# https://www.discogs.com/settings/developers  (Generate new token)
+discogs_token = ""
+
+# https://www.last.fm/api/account/create
+lastfm_api_key = ""
+
+currency = "USD"

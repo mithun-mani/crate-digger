@@ -1,0 +1,21 @@
+# Personal listening data and databases: never commit these
+data/
+*.db
+*.db-*
+*.sqlite
+Streaming_History*.json
+my_spotify_data*
+*collection*.csv
+
+# Secrets
+config.toml
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.DS_Store
