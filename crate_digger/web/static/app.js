@@ -107,51 +107,27 @@ async function loadPicks() {
 
 const binForm = document.getElementById("bin-form");
 
+let binRequest = 0;
 async function loadBin() {
+  const id = ++binRequest;
   const query = new URLSearchParams(new FormData(binForm));
-  const picks = await api(`/api/recommendations?${query}`);
-  document.getElementById("bin-list").replaceChildren(...picks.map(card));
-  document.getElementById("bin-summary").textContent = picks.length
-    ? `${picks.length} albums`
-    : "The bin is empty. Raise the limit, or hunt for more bargains.";
+  const budget = query.get("budget");
+  const summary = document.getElementById("bin-summary");
+  try {
+    const result = await api(`/api/${budget ? "budget" : "recommendations"}?${query}`);
+    if (id !== binRequest) return;
+    const picks = budget ? result.albums : result;
+    document.getElementById("bin-list").replaceChildren(...picks.map(card));
+    summary.textContent = !picks.length ? "Nothing fits. Raise a limit, or hunt for more."
+      : budget ? `${picks.length} albums for ${money(result.total, picks[0].currency)}, ` +
+        `${result.left.toFixed(2)} left over. Shipping not included.`
+      : `${picks.length} albums`;
+  } catch (error) {
+    summary.textContent = error.message;
+  }
 }
 binForm.oninput = loadBin;
 binForm.onsubmit = event => event.preventDefault();
-
-const storeForm = document.getElementById("store-form");
-
-async function loadStore() {
-  const list = await api(`/api/store-list?${new URLSearchParams(new FormData(storeForm))}`);
-  const row = text => el("li", {}, el("label", { className: "tick" },
-    el("input", { type: "checkbox" }), el("span", { textContent: text })));
-  document.getElementById("store-albums").replaceChildren(...list.albums.map(a => {
-    const prices = [a.fair && `fair ${Math.round(a.fair)}`,
-      a.online !== null && `online from ${Math.round(a.online)}`,
-      a.sample && "sample"].filter(Boolean).join(", ");
-    return row(`${a.wished ? "★ " : ""}${a.new ? "+ " : ""}${a.artist}: ${a.title}` +
-      `${a.year ? ` (${a.year})` : ""}${prices ? `  ·  ${prices}` : ""}`);
-  }));
-  if (!list.albums.length) {
-    document.getElementById("store-albums").replaceChildren(
-      el("li", { textContent: "No albums match. Choose a higher price or include more." }));
-  }
-  document.getElementById("store-artists").replaceChildren(...list.artists.map(row));
-
-  const classics = document.getElementById("classics");
-  classics.hidden = storeForm.elements.classics.value === "no";
-  if (classics.hidden) return;
-  const cheap = storeForm.elements.classics.value === "cheap" ? "1" : "";
-  const found = await api(`/api/classics?cheap=${cheap}`);
-  for (const [id, group] of [["classics-for-you", found.for_you], ["classics-staples", found.staples]]) {
-    document.getElementById(id).replaceChildren(...group.map(c =>
-      row(`${c.artist}: ${c.title} (${c.year})  ·  ${c.note}` +
-        (c.typical === null ? "" : `  ·  online about ${c.typical.toFixed(c.typical < 10 ? 2 : 0)}`))));
-  }
-}
-storeForm.oninput = loadStore;
-storeForm.onsubmit = event => event.preventDefault();
-document.getElementById("print").onclick = () => window.print();
-document.querySelector("[data-view=store]").addEventListener("click", loadStore);
 
 async function loadOptions() {
   const options = await api("/api/options");
@@ -242,21 +218,6 @@ async function loadWishlist() {
     items.length ? `(${reached ? `${reached} at price` : items.length})` : "";
   document.getElementById("wish-list").replaceChildren(...items.map(wishCard));
 }
-
-document.getElementById("budget-form").onsubmit = async event => {
-  event.preventDefault();
-  const summary = document.getElementById("budget-summary");
-  try {
-    const result = await api(`/api/budget?${new URLSearchParams(new FormData(event.target))}`);
-    summary.textContent = result.albums.length
-      ? `${result.albums.length} albums for ${money(result.total, result.albums[0].currency)}, ` +
-        `${result.left.toFixed(2)} left over. Shipping not included.`
-      : "Nothing priced fits that amount.";
-    document.getElementById("budget-list").replaceChildren(...result.albums.map(card));
-  } catch (error) {
-    summary.textContent = error.message;
-  }
-};
 
 let polling = false;
 async function watchJob() {

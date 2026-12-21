@@ -19,7 +19,6 @@ from .scoring import album_stats
 from .sources.http import FailureGuard
 
 _RAW = """
-Fleetwood Mac|Rumours|1977|rock pop|1|Harmonies and breakup songs
 Carole King|Tapestry|1971|pop folk|1|Warm, piano-led songwriting
 Billy Joel|The Stranger|1977|pop rock|1|Big hooks and story songs
 Billy Joel|Glass Houses|1980|rock pop|0|Punchier, leaning toward new wave
@@ -41,11 +40,9 @@ Electric Light Orchestra|A New World Record|1976|rock pop|0|Orchestral pop with 
 Electric Light Orchestra|Out of the Blue|1977|rock pop electronic|0|Lush, spacey double album
 The Cars|The Cars|1978|indie rock pop|1|Tight new wave guitar pop
 Blondie|Parallel Lines|1978|indie pop rock|1|New wave, punk and disco together
-Talking Heads|Speaking in Tongues|1983|indie pop funk|0|Art rock you can dance to
 The B-52's|The B-52's|1979|indie pop|0|Wiry, playful party music
 The Police|Synchronicity|1983|indie rock pop|1|Tense, polished new wave
 Men at Work|Business as Usual|1981|indie pop|0|Hooky, offbeat new wave
-Tears for Fears|Songs from the Big Chair|1985|pop indie electronic|0|Big, moody synth pop
 a-ha|Hunting High and Low|1985|pop electronic|0|Soaring synth pop
 Cyndi Lauper|She's So Unusual|1983|pop indie|1|Bright, eccentric eighties pop
 Culture Club|Colour by Numbers|1983|pop soul|0|Soulful new pop
@@ -80,6 +77,9 @@ CLASSICS = [
     for artist, title, year, families, staple, note in (
         line.split("|") for line in _RAW.strip().splitlines())
 ]
+
+# MusicBrainz release group ids, for cover art.
+COVER_IDS: dict[str, str] = {}
 
 # Words in a genre name that place it in one of the families above.
 _FAMILY_WORDS = {
@@ -184,7 +184,8 @@ def suggest(conn: sqlite3.Connection, prices: dict | None = None,
     staples = [c for c in ranked if c["staple"] and c not in for_you][:STAPLES]
 
     def shelf(items):
-        return [{k: c[k] for k in ("artist", "title", "year", "note")}
+        return [{k: c[k] for k in ("artist", "title", "year", "note", "families")}
+                | {"mbid": COVER_IDS.get(_name(c))}
                 | {"typical": typical(c), "cheap": typical(c) is not None and typical(c) <= CHEAP}
                 for c in sorted(items, key=lambda c: (key(c["artist"]), c["year"]))]
 

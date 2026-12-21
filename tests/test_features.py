@@ -58,18 +58,18 @@ class BarelyPlayedTests(unittest.TestCase):
 
 
 class StoreListTests(unittest.TestCase):
-    def test_shelf_order_price_limit_and_wishlist(self):
+    def test_picks_classics_and_artists(self):
         history, conn = priced_history(("Zed", "The Animals", 3, 12), ("Mid", "Beck", 30, None),
                                        ("Own", "Cake", 2, None))
         library.set_mark(conn, history.album_id("Own"), "owned")
-        everything = storelist.build(conn)
-        self.assertEqual([a["title"] for a in everything["albums"]], ["Zed", "Mid"])
-        self.assertEqual(everything["artists"], ["The Animals", "Beck", "Cake"])
-        self.assertEqual([a["title"] for a in storelist.build(conn, max_price=5)["albums"]], ["Zed"])
         wishlist.save(conn, history.album_id("Mid"))
-        self.assertEqual([a["title"] for a in storelist.build(conn, max_price=5)["albums"]],
-                         ["Zed", "Mid"])
-        self.assertEqual([a["title"] for a in storelist.build(conn, "wishlist")["albums"]], ["Mid"])
+        found = storelist.build(conn, {"Boston|Boston": {"typical": 4.0}})
+        picks = [a for a in found["albums"] if a["source"] == "picks"]
+        self.assertEqual([(a["title"], a["wished"], a["fair"]) for a in picks],
+                         [("Mid", True, None), ("Zed", False, 12)])
+        boston = next(a for a in found["albums"] if a["title"] == "Boston")
+        self.assertEqual((boston["source"], boston["online"]), ("staple", 4.0))
+        self.assertEqual(found["artists"], ["The Animals", "Beck", "Cake"])
 
 
 class BudgetTests(unittest.TestCase):
@@ -80,6 +80,7 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(sorted(p["title"] for p in result["albums"]), ["One", "Two"])
         self.assertEqual((result["total"], result["left"]), (60, 0))
         self.assertEqual(budget.best_set(conn, 10)["albums"], [])
+        self.assertEqual(len(budget.best_set(conn, 200, max_price=40)["albums"]), 2)
         with self.assertRaises(ValueError):
             budget.best_set(conn, -1)
 

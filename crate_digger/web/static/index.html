@@ -15,7 +15,6 @@
         <button data-view="bin">Bargains</button>
         <button data-view="store">Store list</button>
         <button data-view="wishlist">Wishlist <span id="wish-count"></span></button>
-        <button data-view="budget">Budget</button>
         <button data-view="lyrics">Lyrics</button>
         <button data-view="review" class="secondary">Review <span id="review-count"></span></button>
         <button data-view="update" class="secondary">Update</button>
@@ -68,12 +67,13 @@
 
   <main id="bin" hidden>
     <form id="bin-form" class="controls">
-      <label>Under <select name="max_price">
-        <option value="5">5</option>
-        <option value="10" selected>10</option>
-        <option value="15">15</option>
-        <option value="20">20</option>
+      <label>Each album under <select name="max_price">
+        <option value="5">$5</option>
+        <option value="10" selected>$10</option>
+        <option value="20">$20</option>
+        <option value="">Any price</option>
       </select></label>
+      <label>Spend in total <input name="budget" type="number" min="1" max="5000" step="1" placeholder="no limit"></label>
       <label>Compare prices by
         <select name="basis">
           <option value="lowest">Lowest listing</option>
@@ -82,51 +82,38 @@
       </label>
       <label>Show <select name="kind">
         <option value="">Everything</option>
-        <option value="explore">Only what I have not played much</option>
+        <option value="explore">What I have not played much</option>
       </select></label>
       <label>Sort <select name="sort">
         <option value="taste">Taste fit</option>
         <option value="price">Lowest price</option>
       </select></label>
-      <button type="button" id="hunt">Hunt for more bargains</button>
+      <button type="button" id="hunt">Hunt for more</button>
     </form>
-    <p class="meta">Cheap listings are often worn, and shipping can cost more than the record. Buying several from one seller helps.</p>
+    <p class="meta">Cheap listings are often worn, and shipping can cost more than the record.</p>
     <p id="bin-summary"></p>
     <ul id="bin-list" class="cards"></ul>
   </main>
 
   <main id="store" hidden>
-    <form id="store-form" class="controls">
-      <label>Include <select name="show">
-        <option value="all">All my picks</option>
-        <option value="explore">What I have not played much</option>
-        <option value="wishlist">Wishlist only</option>
-      </select></label>
-      <label>Listed online under <select name="max_price">
-        <option value="">Any price</option>
-        <option value="5">5</option>
-        <option value="10">10</option>
-        <option value="20">20</option>
-      </select></label>
-      <label>Dollar bin classics <select name="classics">
-        <option value="yes">Include all</option>
-        <option value="cheap">Only cheap on Discogs</option>
-        <option value="no">Leave out</option>
-      </select></label>
-      <button class="primary" type="button" id="print">Print or save as PDF</button>
-    </form>
-    <p class="meta">★ wishlist, + new to you. "Fair" is the VG+ estimate: a shop price well under it is a good find if the record looks clean.</p>
-    <h3>Albums to hunt</h3>
-    <ul id="store-albums"></ul>
-    <h3>Artists to flip through</h3>
-    <ul id="store-artists"></ul>
-    <section id="classics">
-      <p class="meta">Hand-picked older albums that were pressed in huge numbers. "Online about" is what common pressings are listed at on Discogs, before shipping. Shop prices vary.</p>
-      <h3>Dollar bin classics for your taste</h3>
-      <ul id="classics-for-you"></ul>
-      <h3>Popular staples worth a try</h3>
-      <ul id="classics-staples"></ul>
-    </section>
+    <div class="store-bar">
+      <input id="store-search" type="search" placeholder="Search artist or album" aria-label="Search">
+      <select id="store-sort" aria-label="Sort">
+        <option value="best">Best match</option>
+        <option value="az">Shelf order, A to Z</option>
+        <option value="price">Lowest price</option>
+      </select>
+    </div>
+    <div id="store-view" class="chips tabs"></div>
+    <div id="store-refine">
+      <div id="store-toggles" class="chips"></div>
+      <div id="store-genre" class="chips"></div>
+      <div id="store-decade" class="chips"></div>
+    </div>
+    <p class="meta"><span id="store-count"></span> <button type="button" id="store-clear" class="link">Clear ticks</button></p>
+    <div id="store-grid"></div>
+    <div id="store-names" class="chips" hidden></div>
+    <p class="meta">"~$" is what Discogs sellers ask, before shipping. "Fair" is the VG+ estimate. Shop prices vary.</p>
   </main>
 
   <main id="wishlist" hidden>
@@ -135,21 +122,6 @@
       <span class="meta">Set a target and it is marked when the lowest listing reaches it.</span>
     </div>
     <ul id="wish-list" class="cards"></ul>
-  </main>
-
-  <main id="budget" hidden>
-    <form id="budget-form" class="controls">
-      <label>I have <input name="budget" type="number" min="1" max="5000" step="1" value="100" required></label>
-      <label>Compare prices by
-        <select name="basis">
-          <option value="vg_plus">VG+ estimate</option>
-          <option value="lowest">Lowest listing</option>
-        </select>
-      </label>
-      <button class="primary">What should I buy?</button>
-    </form>
-    <p id="budget-summary"></p>
-    <ul id="budget-list" class="cards"></ul>
   </main>
 
   <main id="update" hidden>
@@ -199,5 +171,6 @@
 
   <script src="app.js"></script>
   <script src="lyrics.js"></script>
+  <script src="store.js"></script>
 </body>
 </html>

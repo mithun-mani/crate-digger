@@ -10,7 +10,8 @@ from .ranking import recommendations
 MAX_BUDGET = 5000
 
 
-def best_set(conn: sqlite3.Connection, budget: float, basis: str = "lowest") -> dict:
+def best_set(conn: sqlite3.Connection, budget: float, basis: str = "lowest",
+             max_price: float | None = None, kind: str | None = None) -> dict:
     """Albums, not yet owned, that fit the budget with the most taste fit.
 
     Fit is squared, so one favorite counts for more than two lukewarm picks.
@@ -19,7 +20,8 @@ def best_set(conn: sqlite3.Connection, budget: float, basis: str = "lowest") -> 
     """
     if not 0 < budget <= MAX_BUDGET:
         raise ValueError(f"Budget must be between 0 and {MAX_BUDGET}")
-    picks = [p for p in recommendations(conn, sort="taste", basis=basis)
+    picks = [p for p in recommendations(conn, sort="taste", basis=basis,
+                                        max_price=max_price, kind=kind)
              if p["price"] is not None and p["price"] <= budget]
     capacity = int(budget)
     # best[c] is (worth, chosen picks) for a spend of at most c.

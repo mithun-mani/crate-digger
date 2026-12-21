@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import statistics
 
-from ..normalize import display_name
+from ..normalize import display_name, similarity
 from .http import DAY
 
 BASE = "https://api.discogs.com"
@@ -54,10 +54,24 @@ class Discogs:
         )
 
     def find_master(self, artist: str, title: str) -> int | None:
+        """The album with this name that most people own.
+
+        The first search hit is often the single named after the album.
+        """
         data = self._get("database/search", type="master", artist=artist,
-                         release_title=display_name(title), per_page=5) or {}
+                         release_title=display_name(title), per_page=20) or {}
         results = data.get("results") or []
-        return results[0]["id"] if results else None
+        if not results:
+            return None
+
+        def preference(result):
+            formats = set(result.get("format") or [])
+            name = result.get("title", "").split(" - ", 1)[-1]
+            return (similarity(name, title) >= 0.85,
+                    bool(formats & {"Album", "LP"}) and "Single" not in formats,
+                    (result.get("community") or {}).get("have", 0))
+
+        return max(results, key=preference)["id"]
 
     def suggested_prices(self, release_id: int) -> dict:
         """Estimates for Near Mint and VG+ copies, or {} if unavailable."""

@@ -56,17 +56,15 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 
 - **Compare prices by** lowest listing or VG+ estimate (needs Discogs seller
   settings for real estimates).
-- **Bargain bin:** albums under 5, 10, 15 or 20. "Hunt for more bargains" finds
-  and prices albums you have not played much. Shipping is not included.
+- **Bargains:** albums under a price each, and an optional total to spend. "Hunt
+  for more" finds and prices albums you have not played much.
 - **Barely played:** a filter for albums with fewer than 10 plays or 3 tracks
   heard. "New to you" covers albums you have not played.
-- **Store list:** albums to hunt and artists to flip through, A to Z, to print or
-  save as a PDF for your phone before visiting a record shop.
-  It can include **dollar bin classics**: a hand-picked list of widely pressed
-  older albums, ordered by your genres, plus popular staples.
+- **Store list:** a grid of covers to hunt for, with your wishlist, picks and
+  widely pressed **dollar bin classics**, plus artists to flip through. Filter by
+  genre, decade or price, and tap an album to tick it off.
 - **Wishlist:** set a target price. Each price check is kept, so you can see the
   trend. Prices are only checked when you ask.
-- **Budget:** the set of albums that fits an amount with the most taste fit.
 - **Update:** import a history folder and refresh data without the terminal.
 - **Turntable:** full screen lyrics, and a log of records played. A logged record
   gives its artist a small boost in your picks. It is not marked as owned: keep

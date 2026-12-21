@@ -48,6 +48,7 @@ class App:
         try:
             mbids = [pick["mbid"] for pick in ranking.recommendations(conn, owned="all")
                      if pick["mbid"]]
+            mbids += [a["mbid"] for a in storelist.build(conn)["albums"] if a["mbid"]]
         finally:
             conn.close()
         self.covers.prefetch(mbids)
@@ -72,14 +73,13 @@ class App:
         if path == "/api/wishlist":
             return wishlist.items(conn)
         if path == "/api/budget":
-            return budget.best_set(conn, float(query["budget"]), query.get("basis", "lowest"))
+            return budget.best_set(
+                conn, float(query["budget"]), query.get("basis", "lowest"),
+                float(query["max_price"]) if query.get("max_price") else None,
+                query.get("kind") or None)
         if path == "/api/store-list":
             return storelist.build(
-                conn, query.get("show", "all"),
-                float(query["max_price"]) if query.get("max_price") else None)
-        if path == "/api/classics":
-            return classics.suggest(conn, classics.load_prices(classics.price_file(self.db_path)),
-                                    cheap_only=query.get("cheap") == "1")
+                conn, classics.load_prices(classics.price_file(self.db_path)))
         if path == "/api/spins":
             return turntable.recent_spins(conn)
         if path == "/api/job":

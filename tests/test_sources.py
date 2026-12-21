@@ -90,6 +90,19 @@ class DiscogsTests(unittest.TestCase):
         self.assertEqual(suggested, {1: {}, 2: {"vg_plus": 24.2}})
         self.assertEqual(transport.calls[0][1]["Authorization"], "Discogs token=tok")
 
+    def test_master_is_the_album_not_the_single(self):
+        def result(number, formats, owners, title="Band - Record"):
+            return {"id": number, "title": title, "format": formats,
+                    "community": {"have": owners}}
+
+        http, _ = client({"database/search": {"results": [
+            result(1, ["Vinyl", '7"', "Single"], 900),
+            result(2, ["Vinyl", "LP", "Album"], 500),
+            result(3, ["Vinyl", "LP", "Album"], 20),
+            result(4, ["Vinyl", "LP", "Album"], 999, "Band - Other Songs"),
+        ]}})
+        self.assertEqual(Discogs(http, "tok").find_master("Band", "Record"), 2)
+
     def test_pressing_tags(self):
         self.assertEqual(pressing_tags({"format": "LP, RE, Red, 180", "released": "2019"}, 1977),
                          ["reissue", "colored", "180g"])
