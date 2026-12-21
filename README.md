@@ -77,7 +77,9 @@ second; the -0.5s and +0.5s buttons correct the rest.
 - **Value**: taste discounted by price.
 
 Prices are the **lowest current Discogs listing** among a few representative
-pressings, before shipping. Discogs does not publish median prices.
+pressings, in any condition and before shipping. Discogs does not publish median
+prices. If you fill in your Discogs seller settings (nothing needs to be listed
+for sale), picks also show its estimated Near Mint and VG+ prices.
 
 ## Privacy
 

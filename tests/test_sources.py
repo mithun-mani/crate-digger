@@ -80,11 +80,14 @@ class DiscogsTests(unittest.TestCase):
             ]},
             "marketplace/stats/1": {"lowest_price": {"value": 40.0}, "num_for_sale": 3},
             "marketplace/stats/2": {"lowest_price": {"value": 22.5}, "num_for_sale": 5},
+            "price_suggestions/2": {"Very Good Plus (VG+)": {"value": 24.204}},
             "releases/1": {"community": {"rating": {"average": 4.6, "count": 900}}},
         })
         offer = Discogs(http, "tok").album_offer("Band", "Record", 1977)
         self.assertEqual((offer["lowest"], offer["release_id"], offer["rating"]), (22.5, 2, 4.6))
         self.assertEqual(sorted(p["release_id"] for p in offer["pressings"]), [1, 2])
+        suggested = {p["release_id"]: p["suggested"] for p in offer["pressings"]}
+        self.assertEqual(suggested, {1: {}, 2: {"vg_plus": 24.2}})
         self.assertEqual(transport.calls[0][1]["Authorization"], "Discogs token=tok")
 
     def test_pressing_tags(self):

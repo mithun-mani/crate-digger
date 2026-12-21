@@ -50,6 +50,11 @@ function card(pick) {
     : pick.sample_price ? "sample price, not real"
     : `lowest listing, ${age < 1 ? "just checked" : `checked ${age}h ago`}`;
 
+  const { near_mint: mint, vg_plus: good } = pick.suggested;
+  const estimates = [mint && `Near Mint ${mint.toFixed(2)}`, good && `VG+ ${good.toFixed(2)}`]
+    .filter(Boolean).join(", ");
+  const worn = good && pick.price !== null && pick.price < 0.75 * good;
+
   return el("li", {},
     cover(pick),
     el("div", { className: "body" },
@@ -65,6 +70,8 @@ function card(pick) {
       el("div", { className: "price",
         textContent: pick.price === null ? "" : `${pick.price.toFixed(2)} ${pick.currency}` }),
       el("div", { className: "meta", textContent: note }),
+      estimates && el("div", { className: "meta", textContent: `estimated: ${estimates}` }),
+      worn && el("div", { className: "meta warn", textContent: "cheap: check its condition" }),
       tags && el("div", { className: "meta", textContent: tags }),
       el("a", { href: link, target: "_blank", rel: "noreferrer", textContent: "Discogs" })));
 }

@@ -93,7 +93,8 @@ class Http:
         self._last: dict[str, float] = {}
 
     def get_json(self, url: str, params: dict | None = None, *,
-                 headers: dict | None = None, max_age: float = 30 * DAY):
+                 headers: dict | None = None, max_age: float = 30 * DAY,
+                 cache_missing: bool = True):
         """Return parsed JSON, or None if the service says it does not exist."""
         params = {k: v for k, v in (params or {}).items() if v is not None}
         full = f"{url}?{urllib.parse.urlencode(params)}" if params else url
@@ -116,7 +117,8 @@ class Http:
             wait = float(retry_after) if retry_after.isdigit() else min(30.0, 2.0 ** (attempt + 1))
             self.sleep(wait * (1 + random.random() * 0.3))
         if status == 404:
-            self._store(cache_key, None)
+            if cache_missing:
+                self._store(cache_key, None)
             return None
         if status != 200:
             hint = " (check the API key or token)" if status in (401, 403) else ""

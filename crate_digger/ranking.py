@@ -122,6 +122,8 @@ def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
                            key=lambda p: p["lowest"], default=None)
             price = cheapest["lowest"] if cheapest else None
             release_id = (cheapest or matching[0])["release_id"]
+        suggested = next((p.get("suggested") or {} for p in pressings
+                          if release_id and p["release_id"] == release_id), {})
         if max_price is not None and (price is None or price > max_price):
             continue
         items.append({
@@ -131,7 +133,7 @@ def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
             "value": round(row["taste"] * affordability(price), 1) if price is not None else None,
             "currency": row["currency"], "release_id": release_id,
             "num_for_sale": row["num_for_sale"], "pressings": pressings,
-            "sample_price": bool(row["is_sample"]), "priced_at": row["fetched_at"],
+            "suggested": suggested, "sample_price": bool(row["is_sample"]), "priced_at": row["fetched_at"],
             "owned": is_owned, "explanation": row["explanation"],
         })
 

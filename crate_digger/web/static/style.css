@@ -38,6 +38,7 @@ select { max-width: 280px; }
          color: var(--accent); border-radius: 20px; padding: 0 8px; margin-left: 6px; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; }
 a { color: var(--accent); }
+.warn { color: var(--accent); }
 #review-list li { align-items: center; flex-wrap: wrap; }
 #now { min-height: 1.5em; margin-bottom: 0; }
 #tracks { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }

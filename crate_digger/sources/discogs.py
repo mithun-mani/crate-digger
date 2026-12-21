@@ -1,6 +1,8 @@
 """Discogs API: vinyl pressings, marketplace prices and community ratings.
 
-Discogs only publishes the lowest listed price, not a median.
+Discogs publishes the lowest listed price (any condition), not a median. It also
+suggests a price per condition, but only to accounts with seller settings filled
+in, so that part is optional.
 """
 
 from __future__ import annotations
@@ -44,9 +46,9 @@ class Discogs:
         self.token = token
         self.currency = currency
 
-    def _get(self, path: str, max_age: float = 7 * DAY, **params):
+    def _get(self, path: str, max_age: float = 7 * DAY, cache_missing: bool = True, **params):
         return self.http.get_json(
-            f"{BASE}/{path}", params, max_age=max_age,
+            f"{BASE}/{path}", params, max_age=max_age, cache_missing=cache_missing,
             headers={"Authorization": f"Discogs token={self.token}"},
         )
 
@@ -55,6 +57,14 @@ class Discogs:
                          release_title=display_name(title), per_page=5) or {}
         results = data.get("results") or []
         return results[0]["id"] if results else None
+
+    def suggested_prices(self, release_id: int) -> dict:
+        """Estimates for Near Mint and VG+ copies, or {} if unavailable."""
+        # A 404 here usually means seller settings are missing, which can change.
+        data = self._get(f"marketplace/price_suggestions/{release_id}", cache_missing=False) or {}
+        found = {"near_mint": data.get("Near Mint (NM or M-)"),
+                 "vg_plus": data.get("Very Good Plus (VG+)")}
+        return {name: round(entry["value"], 2) for name, entry in found.items() if entry}
 
     def vinyl_versions(self, master_id: int) -> list[dict]:
         data = self._get(f"masters/{master_id}/versions", format="Vinyl", per_page=100) or {}
@@ -95,6 +105,7 @@ class Discogs:
                 "tags": pressing_tags(version, album_year),
                 "lowest": price.get("value"),
                 "num_for_sale": stats.get("num_for_sale") or 0,
+                "suggested": self.suggested_prices(release_id),
             })
         priced = [p for p in pressings if p["lowest"] is not None]
         cheapest = min(priced, key=lambda p: p["lowest"], default=None)

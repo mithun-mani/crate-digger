@@ -100,6 +100,8 @@ def _print_picks(picks: list[dict], why: bool) -> None:
         price = "-" if pick["price"] is None else f"{pick['price']:.2f} {pick['currency']}"
         if pick["sample_price"]:
             price += " (sample)"
+        if pick["suggested"].get("vg_plus"):
+            price += f"  (VG+ about {pick['suggested']['vg_plus']:.2f})"
         year = f" ({pick['year']})" if pick["year"] else ""
         new = " [new to you]" if pick["kind"] == "discovery" else ""
         print(f"{number:3}. {pick['artist']}: {pick['title']}{year}{new}  "
