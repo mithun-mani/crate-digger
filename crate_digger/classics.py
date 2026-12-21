@@ -53,7 +53,7 @@ Earth, Wind & Fire|That's the Way of the World|1975|soul funk|1|Joyful funk and 
 Earth, Wind & Fire|All 'n All|1977|soul funk jazz|0|Horns, groove and Brazilian touches
 Chic|C'est Chic|1978|soul funk electronic|0|The bass lines behind decades of dance music
 Donna Summer|Bad Girls|1979|soul electronic pop|1|Disco with rock and synth edges
-Bee Gees|Saturday Night Fever|1977|soul pop electronic|1|The disco soundtrack found everywhere
+Various|Saturday Night Fever|1977|soul pop electronic|1|The Bee Gees disco soundtrack found everywhere
 Commodores|Commodores|1977|soul funk|0|Smooth ballads and heavy funk
 Lionel Richie|Can't Slow Down|1983|pop soul|1|Polished eighties soul pop
 Sade|Diamond Life|1984|soul jazz pop|0|Cool, understated soul
