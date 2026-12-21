@@ -10,7 +10,7 @@ from . import db, demo, discovery, enrich, ingest, library, matching, ranking, s
 from .config import load_config
 from .sources.discogs import Discogs
 from .sources.http import Http, SourceError
-from .sources.lastfm import LastFm
+from .sources.listenbrainz import ListenBrainz
 from .sources.musicbrainz import MusicBrainz
 
 DEMO_DB = "data/demo/crate.db"
@@ -81,10 +81,7 @@ def _update_steps(command: str, limit: int | None, conn, config) -> None:
     if command in ("match", "enrich") or everything:
         _say(f"Added details for {enrich.enrich(conn, mb, size(150) if command != 'match' else 40, _say)} albums")
     if command == "discover" or everything:
-        lastfm = LastFm(http, config.lastfm_api_key) if config.lastfm_api_key else None
-        if not lastfm:
-            _say("No Last.fm key: only suggesting other albums by artists you already play.")
-        _say(f"Found {discovery.discover(conn, mb, lastfm, size(20), _say)} new candidates")
+        _say(f"Found {discovery.discover(conn, mb, ListenBrainz(http), size(20), _say)} new candidates")
         _say(f"Added details for {enrich.enrich(conn, mb, 100, _say)} albums")
     if command == "prices" or everything:
         if config.discogs_token:

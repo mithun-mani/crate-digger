@@ -34,7 +34,8 @@ kept. Run `update` (no folder) again to work further down your history.
 | --- | --- | --- |
 | `contact` | Your email or a URL | MusicBrainz may throttle you |
 | `discogs_token` | https://www.discogs.com/settings/developers | No prices or pressings |
-| `lastfm_api_key` | https://www.last.fm/api/account/create | New picks come only from artists you already play |
+
+Similar artists come from ListenBrainz, which needs no account.
 
 ## Commands
 
@@ -83,12 +84,10 @@ pressings, before shipping. Discogs does not publish median prices.
 - Username, IP address and user agent are never read into the database.
 - `data/`, databases, exports and `config.toml` are git-ignored.
 - What leaves your computer: artist, album and track names go to MusicBrainz,
-  Discogs, Last.fm and LRCLIB; your browser loads covers from the Cover Art
+  Discogs, ListenBrainz and LRCLIB; your browser loads covers from the Cover Art
   Archive; while listening, short audio clips are fingerprinted and sent to
   Shazam.
 - The web app only accepts connections from this computer.
-
-Last.fm data is for non-commercial use only.
 
 ## Development
 

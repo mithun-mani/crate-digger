@@ -16,13 +16,14 @@ import urllib.parse
 import urllib.request
 
 DAY = 86_400.0
-_SECRET_PARAMS = {"api_key", "token"}
+_SECRET_PARAMS = {"token"}
 
 # Seconds between requests, kept under each service's published or advised limit.
 _INTERVALS = {
     "musicbrainz.org": 1.1,
     "api.discogs.com": 1.1,
-    "ws.audioscrobbler.com": 0.3,
+    "api.listenbrainz.org": 0.5,
+    "labs.api.listenbrainz.org": 1.0,
     "lrclib.net": 0.3,
 }
 
@@ -124,12 +125,6 @@ class Http:
             data = json.loads(body)
         except ValueError as error:
             raise SourceError(f"{host} returned something that is not JSON") from error
-        # Last.fm reports errors inside a 200 response.
-        if isinstance(data, dict) and "error" in data and "message" in data:
-            if data["error"] == 6:  # not found
-                self._store(cache_key, None)
-                return None
-            raise SourceError(f"{host}: {data['message']}")
         self._store(cache_key, body.decode("utf-8"))
         return data
 

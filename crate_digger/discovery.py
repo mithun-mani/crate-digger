@@ -33,7 +33,7 @@ def _add(conn, album_id: int, source: str, similarity: float, rank: int) -> None
     )
 
 
-def discover(conn: sqlite3.Connection, mb, lastfm=None, artists: int = 20,
+def discover(conn: sqlite3.Connection, mb, listenbrainz=None, artists: int = 20,
              progress=lambda message: None) -> int:
     favorites = top_artists(conn, artists)
     known = {row[0] for row in conn.execute("SELECT DISTINCT artist_key FROM plays")}
@@ -42,26 +42,26 @@ def discover(conn: sqlite3.Connection, mb, lastfm=None, artists: int = 20,
     for name, artist_mbid in favorites:
         progress(f"Looking around {name}")
         with guard.item():
-            _around(conn, mb, lastfm, name, artist_mbid, known)
+            _around(conn, mb, listenbrainz, name, artist_mbid, known)
         conn.commit()
     return conn.execute("SELECT COUNT(*) FROM candidates").fetchone()[0] - before
 
 
-def _around(conn, mb, lastfm, name: str, artist_mbid: str | None, known: set) -> None:
+def _around(conn, mb, listenbrainz, name: str, artist_mbid: str | None, known: set) -> None:
     # Other studio albums by a favorite artist.
     if artist_mbid:
         for rank, group in enumerate(mb.artist_albums(artist_mbid)[:6], 1):
             album_id = upsert_album(conn, name, group["title"], mbid=group["mbid"],
                                     artist_mbid=artist_mbid, year=group["year"])
             _add(conn, album_id, name, 1.0, rank)
-    if not lastfm:
+    if not (listenbrainz and artist_mbid):
         return
     # Albums by similar artists the owner has not played.
-    for similar, match in lastfm.similar_artists(name):
+    for similar, similar_mbid, match in listenbrainz.similar_artists(artist_mbid):
         if key(similar) in known:
             continue
         kept = 0
-        for title in lastfm.top_albums(similar):
+        for title in listenbrainz.top_albums(similar_mbid):
             group = mb.find_release_group(similar, title)
             if not group or not is_album(group) or group["secondary"]:
                 continue

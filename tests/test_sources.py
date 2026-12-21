@@ -2,6 +2,7 @@ import unittest
 
 from crate_digger import db
 from crate_digger.sources.discogs import Discogs, pressing_tags
+from crate_digger.sources.listenbrainz import ListenBrainz
 from crate_digger.sources.http import FailureGuard, Http, SourceError
 
 from .support import FakeTransport
@@ -17,7 +18,7 @@ class HttpTests(unittest.TestCase):
     def test_caches_answers_without_storing_secrets(self):
         http, transport = client({"example": {"ok": 1}})
         for _ in range(2):
-            self.assertEqual(http.get_json("https://example.org/a", {"api_key": "s3cret"}), {"ok": 1})
+            self.assertEqual(http.get_json("https://example.org/a", {"token": "s3cret"}), {"ok": 1})
         self.assertEqual(len(transport.calls), 1)
         self.assertNotIn("s3cret", "\n".join(http.conn.iterdump()))
 
@@ -34,6 +35,20 @@ class HttpTests(unittest.TestCase):
             http.get_json("https://example.org/a")
         http, _ = client({})
         self.assertIsNone(http.get_json("https://example.org/missing"))
+
+
+class ListenBrainzTests(unittest.TestCase):
+    def test_similar_artists_and_albums(self):
+        http, _ = client({
+            "similar-artists": [{"name": "B", "artist_mbid": "b", "score": 50},
+                                {"name": "A", "artist_mbid": "a", "score": 200}],
+            "top-release-groups-for-artist/a": [
+                {"release_group": {"name": "Single", "type": "Single"}},
+                {"release_group": {"name": "Record", "type": "Album"}}],
+        })
+        source = ListenBrainz(http)
+        self.assertEqual(source.similar_artists("x"), [("A", "a", 1.0), ("B", "b", 0.25)])
+        self.assertEqual(source.top_albums("a"), ["Record"])
 
 
 class FailureGuardTests(unittest.TestCase):

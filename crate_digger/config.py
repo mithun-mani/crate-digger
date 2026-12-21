@@ -14,7 +14,6 @@ from . import __version__
 class Config:
     contact: str = ""
     discogs_token: str = ""
-    lastfm_api_key: str = ""
     currency: str = "USD"
     db_path: str = "data/crate.db"
 

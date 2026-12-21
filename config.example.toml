@@ -7,7 +7,4 @@ contact = ""
 # https://www.discogs.com/settings/developers  (Generate new token)
 discogs_token = ""
 
-# https://www.last.fm/api/account/create
-lastfm_api_key = ""
-
 currency = "USD"
