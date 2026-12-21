@@ -55,6 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     cmd.add_argument("--basis", choices=ranking.BASES, default="lowest",
                      help="compare by lowest listing or VG+ estimate")
     cmd.add_argument("--why", action="store_true", help="include the explanation")
+    add("classics", "check what the dollar bin classics go for on Discogs")
     cmd = add("budget", "best set of albums for an amount of money")
     cmd.add_argument("amount", type=float)
     cmd.add_argument("--basis", choices=ranking.BASES, default="lowest")
@@ -112,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Sample library ready with {count} picks. Run: python3 -m crate_digger serve --demo")
         elif args.command == "import" or (args.command == "update" and args.folder):
             print(pipeline.import_history(conn, args.folder))
-        if args.command in ("match", "discover", "enrich", "prices", "update"):
+        if args.command in ("match", "discover", "enrich", "prices", "update", "classics"):
             _update_steps(args.command, getattr(args, "limit", None), conn, config)
         if args.command == "collection":
             print(f"Marked {library.import_discogs_csv(conn, args.csv)} records as owned")

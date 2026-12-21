@@ -78,7 +78,8 @@ class App:
                 conn, query.get("show", "all"),
                 float(query["max_price"]) if query.get("max_price") else None)
         if path == "/api/classics":
-            return classics.suggest(conn)
+            return classics.suggest(conn, classics.load_prices(classics.price_file(self.db_path)),
+                                    cheap_only=query.get("cheap") == "1")
         if path == "/api/spins":
             return turntable.recent_spins(conn)
         if path == "/api/job":

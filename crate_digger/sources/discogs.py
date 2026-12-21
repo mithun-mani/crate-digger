@@ -8,6 +8,7 @@ in, so that part is optional.
 from __future__ import annotations
 
 import re
+import statistics
 
 from ..normalize import display_name
 from .http import DAY
@@ -69,6 +70,34 @@ class Discogs:
     def vinyl_versions(self, master_id: int) -> list[dict]:
         data = self._get(f"masters/{master_id}/versions", format="Vinyl", per_page=100) or {}
         return [v for v in data.get("versions", []) if _is_album_pressing(v)]
+
+    def going_rate(self, artist: str, title: str) -> dict:
+        """What common copies of an old record are listed at right now.
+
+        `typical` is the middle of the cheapest listings for the three most owned
+        pressings. It ignores condition and shipping.
+        """
+        found = {"typical": None, "lowest": None, "for_sale": 0, "master_id": None}
+        master = self.find_master(artist, title)
+        if master is None:
+            return found
+        summary = self._get(f"masters/{master}", max_age=PRICE_MAX_AGE) or {}
+        versions = sorted(
+            self.vinyl_versions(master),
+            key=lambda v: -v.get("stats", {}).get("community", {}).get("in_collection", 0))
+        prices = []
+        for version in versions[:3]:
+            stats = self._get(f"marketplace/stats/{version['id']}", max_age=PRICE_MAX_AGE,
+                              curr_abbr=self.currency) or {}
+            value = (stats.get("lowest_price") or {}).get("value")
+            if value is not None:
+                prices.append(value)
+        return {
+            "typical": round(statistics.median(prices), 2) if prices else None,
+            "lowest": summary.get("lowest_price"),
+            "for_sale": summary.get("num_for_sale") or 0,
+            "master_id": master,
+        }
 
     def album_offer(self, artist: str, title: str, album_year: int | None) -> dict:
         """Prices for a handful of representative vinyl pressings."""

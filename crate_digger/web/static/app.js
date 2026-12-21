@@ -41,11 +41,11 @@ function markButton(pick, mark, label, on) {
 
 function wishButton(pick) {
   const button = el("button", { type: "button",
-    textContent: pick.wished ? "On wishlist (remove)" : "Add to wishlist" });
+    textContent: pick.wished ? "★ Wishlisted" : "☆ Wishlist" });
   button.onclick = async () => {
     await api("/api/wishlist", { album_id: pick.album_id, remove: pick.wished });
     pick.wished = !pick.wished;
-    button.textContent = pick.wished ? "On wishlist (remove)" : "Add to wishlist";
+    button.textContent = pick.wished ? "★ Wishlisted" : "☆ Wishlist";
     loadWishlist();
   };
   return button;
@@ -69,27 +69,31 @@ function card(pick) {
     .filter(Boolean).join(", ");
   const worn = pick.basis === "lowest" && good && pick.price !== null && pick.price < 0.75 * good;
 
+  const why = el("p", { className: "why", textContent: pick.explanation, title: "Show all" });
+  why.onclick = () => why.classList.toggle("open");
+
   return el("li", {},
     cover(pick),
     el("div", { className: "body" },
-      el("h3", { textContent: `${pick.artist}: ${pick.title}` },
+      el("h3", { textContent: pick.title },
         pick.kind === "discovery" && el("span", { className: "badge", textContent: "new to you" }),
         pick.barely && el("span", { className: "badge", textContent: "barely played" }),
         pick.owned && el("span", { className: "badge", textContent: "owned" })),
+      el("div", { className: "artist", textContent: pick.artist }),
       el("div", { className: "meta", textContent: meta }),
-      el("p", { textContent: pick.explanation }),
+      why,
       el("div", { className: "actions" },
         markButton(pick, "owned", pick.owned ? "I don't own this" : "I own this", !pick.owned),
         wishButton(pick),
         markButton(pick, "hidden", "Not interested", true))),
     el("div", { className: "side" },
-      el("div", { className: "price",
-        textContent: pick.price === null ? "" : `${pick.price.toFixed(2)} ${pick.currency}` }),
+      pick.price !== null && el("div", { className: "price", textContent: pick.price.toFixed(2) },
+        el("small", { textContent: pick.currency })),
       el("div", { className: "meta", textContent: note }),
-      estimates && el("div", { className: "meta", textContent: `estimated: ${estimates}` }),
-      worn && el("div", { className: "meta warn", textContent: "cheap: check its condition" }),
+      estimates && el("div", { className: "meta", textContent: `est. ${estimates}` }),
+      worn && el("div", { className: "warn", textContent: "cheap: check its condition" }),
       tags && el("div", { className: "meta", textContent: tags }),
-      el("a", { href: link, target: "_blank", rel: "noreferrer", textContent: "Discogs" })));
+      el("a", { href: link, target: "_blank", rel: "noreferrer", textContent: "Discogs ↗" })));
 }
 
 async function loadPicks() {
@@ -136,10 +140,12 @@ async function loadStore() {
   const classics = document.getElementById("classics");
   classics.hidden = storeForm.elements.classics.value === "no";
   if (classics.hidden) return;
-  const found = await api("/api/classics");
+  const cheap = storeForm.elements.classics.value === "cheap" ? "1" : "";
+  const found = await api(`/api/classics?cheap=${cheap}`);
   for (const [id, group] of [["classics-for-you", found.for_you], ["classics-staples", found.staples]]) {
     document.getElementById(id).replaceChildren(...group.map(c =>
-      row(`${c.artist}: ${c.title} (${c.year})  ·  ${c.note}`)));
+      row(`${c.artist}: ${c.title} (${c.year})  ·  ${c.note}` +
+        (c.typical === null ? "" : `  ·  online about ${c.typical.toFixed(c.typical < 10 ? 2 : 0)}`))));
   }
 }
 storeForm.oninput = loadStore;
@@ -219,8 +225,9 @@ function wishCard(item) {
   return el("li", { className: item.reached ? "reached" : "" },
     cover(item),
     el("div", { className: "body" },
-      el("h3", { textContent: `${item.artist}: ${item.title}` },
+      el("h3", { textContent: item.title },
         item.reached && el("span", { className: "badge", textContent: "at your price" })),
+      el("div", { className: "artist", textContent: item.artist }),
       el("div", { className: "meta", textContent: facts }),
       sparkline(item.history),
       el("div", { className: "actions" }, el("label", {}, "Target price", target), remove,

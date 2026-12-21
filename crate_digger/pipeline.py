@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import discovery, enrich, ingest, matching, ranking
+from . import classics, discovery, enrich, ingest, matching, ranking
 from .sources.discogs import Discogs
 from .sources.http import Http, SourceError, prune_cache
 from .sources.listenbrainz import ListenBrainz
@@ -12,7 +12,7 @@ from .sources.musicbrainz import MusicBrainz
 
 # How far each step goes when run as part of a full update.
 DEFAULT_LIMITS = {"match": 300, "enrich": 150, "discover": 20, "prices": 75, "wishlist": 1000,
-                  "hunt": 100}
+                  "hunt": 100, "classics": 1000}
 STEPS = ("match", "enrich", "discover", "prices")
 
 
@@ -60,6 +60,12 @@ def run(conn: sqlite3.Connection, config, steps, progress=lambda message: None,
                 discogs = Discogs(http, config.discogs_token, config.currency)
                 done = enrich.update_prices(conn, discogs, size(step), progress, only=only)
                 progress(f"Priced {done} albums")
+            elif step == "classics":
+                if not config.discogs_token:
+                    raise SourceError("Set discogs_token in config.toml to check prices")
+                discogs = Discogs(http, config.discogs_token, config.currency)
+                done = classics.check_prices(discogs, classics.price_file(config.db_path), progress)
+                progress(f"Checked {done} classics")
             else:
                 raise ValueError(f"Unknown step: {step}")
             ranking.rebuild(conn)

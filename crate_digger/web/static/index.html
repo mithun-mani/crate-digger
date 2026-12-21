@@ -8,17 +8,19 @@
 </head>
 <body>
   <header>
-    <h1>crate-digger</h1>
-    <nav>
-      <button data-view="picks" class="active">Picks</button>
-      <button data-view="bin">Bargain bin</button>
-      <button data-view="store">Store list</button>
-      <button data-view="wishlist">Wishlist <span id="wish-count"></span></button>
-      <button data-view="budget">Budget</button>
-      <button data-view="update">Update</button>
-      <button data-view="review">Needs review <span id="review-count"></span></button>
-      <button data-view="lyrics">Lyrics</button>
-    </nav>
+    <div class="bar">
+      <h1>crate-digger</h1>
+      <nav>
+        <button data-view="picks" class="active">Picks</button>
+        <button data-view="bin">Bargains</button>
+        <button data-view="store">Store list</button>
+        <button data-view="wishlist">Wishlist <span id="wish-count"></span></button>
+        <button data-view="budget">Budget</button>
+        <button data-view="lyrics">Lyrics</button>
+        <button data-view="review" class="secondary">Review <span id="review-count"></span></button>
+        <button data-view="update" class="secondary">Update</button>
+      </nav>
+    </div>
   </header>
 
   <main id="picks">
@@ -38,6 +40,7 @@
         </select>
       </label>
       <label>Max price <input name="max_price" type="number" min="0" step="1" placeholder="any"></label>
+      <details class="more"><summary>More filters</summary><div>
       <label>Genre <select name="genre"><option value="">Any</option></select></label>
       <label>Decade <select name="decade"><option value="">Any</option></select></label>
       <label>Pressing <select name="pressing"><option value="">Any</option></select></label>
@@ -57,6 +60,7 @@
           <option value="only">Only owned</option>
         </select>
       </label>
+      </div></details>
     </form>
     <p id="summary"></p>
     <ol id="list"></ol>
@@ -105,10 +109,11 @@
         <option value="20">20</option>
       </select></label>
       <label>Dollar bin classics <select name="classics">
-        <option value="yes">Include</option>
+        <option value="yes">Include all</option>
+        <option value="cheap">Only cheap on Discogs</option>
         <option value="no">Leave out</option>
       </select></label>
-      <button type="button" id="print">Print or save as PDF</button>
+      <button class="primary" type="button" id="print">Print or save as PDF</button>
     </form>
     <p class="meta">★ wishlist, + new to you. "Fair" is the VG+ estimate: a shop price well under it is a good find if the record looks clean.</p>
     <h3>Albums to hunt</h3>
@@ -116,7 +121,7 @@
     <h3>Artists to flip through</h3>
     <ul id="store-artists"></ul>
     <section id="classics">
-      <p class="meta">Hand-picked older albums that were pressed in huge numbers. They often turn up cheap, but shop prices vary.</p>
+      <p class="meta">Hand-picked older albums that were pressed in huge numbers. "Online about" is what common pressings are listed at on Discogs, before shipping. Shop prices vary.</p>
       <h3>Dollar bin classics for your taste</h3>
       <ul id="classics-for-you"></ul>
       <h3>Popular staples worth a try</h3>
@@ -141,7 +146,7 @@
           <option value="lowest">Lowest listing</option>
         </select>
       </label>
-      <button>What should I buy?</button>
+      <button class="primary">What should I buy?</button>
     </form>
     <p id="budget-summary"></p>
     <ul id="budget-list" class="cards"></ul>
@@ -151,11 +156,12 @@
     <p>Fetching runs in the background. You can keep browsing, and it is safe to run again.</p>
     <form id="import-form" class="controls">
       <label>Spotify history folder <input name="folder" placeholder="data/my_spotify_data" size="36"></label>
-      <button>Import and update everything</button>
+      <button class="primary">Import and update everything</button>
     </form>
     <div class="controls">
       <button data-steps="match enrich discover prices">Update everything</button>
       <button data-steps="prices">Refresh prices only</button>
+      <button data-steps="classics">Check classics prices</button>
     </div>
     <p id="job-state"></p>
     <pre id="job-log"></pre>
@@ -170,7 +176,7 @@
     <section class="controls">
       <label>Record on the turntable <select id="record"><option value="">Not selected</option></select></label>
       <label>Input <select id="input"><option value="">Default microphone</option></select></label>
-      <button id="listen">Start listening</button>
+      <button class="primary" id="listen">Start listening</button>
       <button id="fullscreen">Full screen</button>
       <span class="nudge">
         <button id="earlier" title="Lyrics are ahead of the music">-0.5s</button>

@@ -48,6 +48,7 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 | `recommend` | Ranked picks in the terminal, with filters and `--why` |
 | `review` | Releases that could not be matched (fix them in the web app) |
 | `collection file.csv` | Mark a Discogs collection export as owned |
+| `classics` | Check what the dollar bin classics go for on Discogs |
 | `budget 100` | The best set of albums for that amount |
 | `serve` | The web app |
 

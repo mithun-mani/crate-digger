@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from crate_digger import classics, library
 from crate_digger.db import upsert_album
@@ -28,6 +30,23 @@ class ClassicsTests(unittest.TestCase):
         self.assertNotIn("Boston", for_you)
         self.assertIn("Boston", staples | for_you)
         self.assertFalse(for_you & staples)
+
+    def test_checked_prices_can_filter_out_the_dear_ones(self):
+        class FakeDiscogs:
+            currency = "USD"
+
+            def going_rate(self, artist, title):
+                return {"typical": 30.0 if title == "Time Out" else 2.0}
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "prices.json")
+            self.assertEqual(classics.check_prices(FakeDiscogs(), path), len(classics.CLASSICS))
+            prices = classics.load_prices(path)
+        everything = [c for g in classics.suggest(self.conn, prices).values() for c in g]
+        cheap = [c for g in classics.suggest(self.conn, prices, cheap_only=True).values() for c in g]
+        self.assertIn("Time Out", [c["title"] for c in everything])
+        self.assertNotIn("Time Out", [c["title"] for c in cheap])
+        self.assertTrue(all(c["cheap"] for c in cheap))
 
     def test_leaves_out_owned(self):
         library.set_mark(self.conn, upsert_album(self.conn, "The Dave Brubeck Quartet", "Time Out"),

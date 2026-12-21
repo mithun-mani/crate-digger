@@ -1,7 +1,7 @@
 """Dollar bin classics: older albums pressed in huge numbers.
 
-The list is chosen by hand. Turning up cheap in shops is a reputation, not a
-price lookup, and shops differ.
+The list is chosen by hand. `check_prices` compares it with what Discogs sellers
+ask today, which is a guide to shop bins rather than a promise.
 
 Fields: artist|album|year|families|staple|note
 """
@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
+from pathlib import Path
 
 from .normalize import key
 from .ranking import is_barely_played
 from .scoring import album_stats
+from .sources.http import FailureGuard
 
 _RAW = """
 Fleetwood Mac|Rumours|1977|rock pop|1|Harmonies and breakup songs
@@ -90,6 +93,7 @@ _FAMILY_WORDS = {
     "hiphop": ("hip hop", "rap"),
     "folk": ("folk", "country", "singer-songwriter", "americana"),
 }
+CHEAP = 5.0  # a typical listing at or under this counts as dollar bin
 FOR_YOU = 20
 STAPLES = 15
 
@@ -113,7 +117,42 @@ def _taste(conn: sqlite3.Connection, stats) -> dict[str, float]:
     return {family: value / total for family, value in weight.items()}
 
 
-def suggest(conn: sqlite3.Connection) -> dict:
+def price_file(db_path: str | Path) -> Path:
+    """One file for the real and sample libraries: the list is the same."""
+    parent = Path(db_path).parent
+    return (parent.parent if parent.name == "demo" else parent) / "classic_prices.json"
+
+
+def load_prices(path: str | Path) -> dict:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def _name(classic: dict) -> str:
+    return f"{classic['artist']}|{classic['title']}"
+
+
+def check_prices(discogs, path: str | Path, progress=lambda message: None) -> int:
+    """Look up every classic on Discogs. Saved as it goes, so safe to rerun."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    prices, done = load_prices(path), 0
+    guard = FailureGuard(progress)
+    for number, classic in enumerate(CLASSICS, 1):
+        progress(f"[{number}/{len(CLASSICS)}] {classic['artist']}: {classic['title']}")
+        with guard.item():
+            rate = discogs.going_rate(classic["artist"], classic["title"])
+            prices[_name(classic)] = rate | {"checked_at": time.time(),
+                                             "currency": discogs.currency}
+            path.write_text(json.dumps(prices, indent=1), encoding="utf-8")
+            done += 1
+    return done
+
+
+def suggest(conn: sqlite3.Connection, prices: dict | None = None,
+            cheap_only: bool = False) -> dict:
     """{"for_you": [...], "staples": [...]}, each A to Z.
 
     Skips records that are owned, hidden, or already well known from listening.
@@ -132,13 +171,21 @@ def suggest(conn: sqlite3.Connection) -> dict:
         shares = sorted((taste.get(f, 0.0) for f in classic["families"]), reverse=True)
         return (shares[0] + 0.2 * sum(shares[1:]), classic["staple"]) if shares else (0, False)
 
+    prices = prices or {}
+
+    def typical(classic):
+        return prices.get(_name(classic), {}).get("typical")
+
     open_ = [c for c in CLASSICS if (key(c["artist"]), key(c["title"])) not in skip]
+    if cheap_only:  # unchecked ones stay, since nothing is known against them
+        open_ = [c for c in open_ if typical(c) is None or typical(c) <= CHEAP]
     ranked = sorted(open_, key=fit, reverse=True)
     for_you = [c for c in ranked if fit(c)[0] > 0][:FOR_YOU]
     staples = [c for c in ranked if c["staple"] and c not in for_you][:STAPLES]
 
     def shelf(items):
         return [{k: c[k] for k in ("artist", "title", "year", "note")}
+                | {"typical": typical(c), "cheap": typical(c) is not None and typical(c) <= CHEAP}
                 for c in sorted(items, key=lambda c: (key(c["artist"]), c["year"]))]
 
     return {"for_you": shelf(for_you), "staples": shelf(staples)}
