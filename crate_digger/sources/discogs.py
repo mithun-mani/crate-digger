@@ -90,7 +90,7 @@ class Discogs:
         data = self._get(f"masters/{master_id}/versions", format="Vinyl", per_page=100) or {}
         return [v for v in data.get("versions", []) if _is_album_pressing(v)]
 
-    def going_rate(self, artist: str, title: str) -> dict:
+    def going_rate(self, artist: str, title: str, master_id: int | None = None) -> dict:
         """What common copies of an old record are listed at right now.
 
         `typical` is the middle of the cheapest listings for the three most owned
@@ -98,7 +98,7 @@ class Discogs:
         """
         found = {"typical": None, "lowest": None, "for_sale": 0, "master_id": None,
                  "image": None}
-        master = self.find_master(artist, title)
+        master = master_id or self.find_master(artist, title)
         if master is None:
             return found
         summary = self._get(f"masters/{master}", max_age=PRICE_MAX_AGE) or {}

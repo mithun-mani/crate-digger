@@ -78,6 +78,9 @@ CLASSICS = [
         line.split("|") for line in _RAW.strip().splitlines())
 ]
 
+# Discogs entries that a name search gets wrong.
+MASTERS = {"Various|Saturday Night Fever": 23443}  # official title differs a lot
+
 # Words in a genre name that place it in one of the families above.
 _FAMILY_WORDS = {
     "rock": ("rock", "psychedelic", "grunge"),
@@ -148,7 +151,8 @@ def check_prices(discogs, path: str | Path, progress=lambda message: None) -> in
     for number, classic in enumerate(CLASSICS, 1):
         progress(f"[{number}/{len(CLASSICS)}] {classic['artist']}: {classic['title']}")
         with guard.item():
-            rate = discogs.going_rate(classic["artist"], classic["title"])
+            rate = discogs.going_rate(classic["artist"], classic["title"],
+                                      MASTERS.get(_name(classic)))
             prices[_name(classic)] = rate | {"checked_at": time.time(),
                                              "currency": discogs.currency}
             path.write_text(json.dumps(prices, indent=1), encoding="utf-8")

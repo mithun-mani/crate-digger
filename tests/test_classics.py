@@ -35,7 +35,7 @@ class ClassicsTests(unittest.TestCase):
         class FakeDiscogs:
             currency = "USD"
 
-            def going_rate(self, artist, title):
+            def going_rate(self, artist, title, master_id=None):
                 return {"typical": 30.0 if title == "Time Out" else 2.0}
 
         with tempfile.TemporaryDirectory() as folder:
