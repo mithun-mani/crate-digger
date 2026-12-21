@@ -1,0 +1,111 @@
+"""Discogs API: vinyl pressings, marketplace prices and community ratings.
+
+Discogs only publishes the lowest listed price, not a median.
+"""
+
+from __future__ import annotations
+
+import re
+
+from ..normalize import display_name
+from .http import DAY
+
+BASE = "https://api.discogs.com"
+PRICE_MAX_AGE = 6 * 3600.0  # Discogs terms limit how stale shown prices may be.
+
+_COLOURS = re.compile(r"\b(colou?red|clear|red|blue|green|yellow|white|orange|pink|purple|gold|"
+                      r"silver|splatter|marble[d]?|picture disc|pic)\b", re.IGNORECASE)
+
+
+def pressing_tags(version: dict, album_year: int | None) -> list[str]:
+    text = f"{version.get('format', '')}"
+    year = str(version.get("released") or "")[:4]
+    reissue = bool(re.search(r"\b(RE|RM|RP|Reissue|Repress|Remastered)\b", text))
+    if album_year and year.isdigit() and int(year) > album_year + 1:
+        reissue = True
+    tags = ["reissue" if reissue else "original"]
+    if _COLOURS.search(text):
+        tags.append("colored")
+    if "180" in text:
+        tags.append("180g")
+    return tags
+
+
+def _is_album_pressing(version: dict) -> bool:
+    text = version.get("format", "")
+    if re.search(r"Unofficial|Test Pressing|Single\b|Promo|Box", text):
+        return False
+    return bool(re.search(r"\b(LP|Album)\b", text))
+
+
+class Discogs:
+    def __init__(self, http, token: str, currency: str = "USD"):
+        self.http = http
+        self.token = token
+        self.currency = currency
+
+    def _get(self, path: str, max_age: float = 7 * DAY, **params):
+        return self.http.get_json(
+            f"{BASE}/{path}", params, max_age=max_age,
+            headers={"Authorization": f"Discogs token={self.token}"},
+        )
+
+    def find_master(self, artist: str, title: str) -> int | None:
+        data = self._get("database/search", type="master", artist=artist,
+                         release_title=display_name(title), per_page=5) or {}
+        results = data.get("results") or []
+        return results[0]["id"] if results else None
+
+    def vinyl_versions(self, master_id: int) -> list[dict]:
+        data = self._get(f"masters/{master_id}/versions", format="Vinyl", per_page=100) or {}
+        return [v for v in data.get("versions", []) if _is_album_pressing(v)]
+
+    def album_offer(self, artist: str, title: str, album_year: int | None) -> dict:
+        """Prices for a handful of representative vinyl pressings."""
+        empty = {"lowest": None, "release_id": None, "num_for_sale": 0, "pressings": [],
+                 "latest_pressing_year": None, "rating": None, "rating_votes": 0}
+        master = self.find_master(artist, title)
+        if master is None:
+            return empty
+        versions = self.vinyl_versions(master)
+        if not versions:
+            return empty
+
+        def owned_by(v):
+            return v.get("stats", {}).get("community", {}).get("in_collection", 0)
+
+        def year(v):
+            text = str(v.get("released") or "")[:4]
+            return int(text) if text.isdigit() else 0
+
+        popular = sorted(versions, key=owned_by, reverse=True)
+        newest = sorted(versions, key=year, reverse=True)
+        chosen = {v["id"]: v for v in popular[:3] + newest[:2]}
+
+        pressings = []
+        for release_id, version in chosen.items():
+            stats = self._get(f"marketplace/stats/{release_id}", max_age=PRICE_MAX_AGE,
+                              curr_abbr=self.currency) or {}
+            price = stats.get("lowest_price") or {}
+            pressings.append({
+                "release_id": release_id,
+                "year": year(version) or None,
+                "format": version.get("format", ""),
+                "label": version.get("label", ""),
+                "tags": pressing_tags(version, album_year),
+                "lowest": price.get("value"),
+                "num_for_sale": stats.get("num_for_sale") or 0,
+            })
+        priced = [p for p in pressings if p["lowest"] is not None]
+        cheapest = min(priced, key=lambda p: p["lowest"], default=None)
+        release = self._get(f"releases/{popular[0]['id']}") or {}
+        rating = release.get("community", {}).get("rating", {})
+        return {
+            "lowest": cheapest["lowest"] if cheapest else None,
+            "release_id": cheapest["release_id"] if cheapest else popular[0]["id"],
+            "num_for_sale": sum(p["num_for_sale"] for p in pressings),
+            "pressings": pressings,
+            "latest_pressing_year": max((year(v) for v in versions), default=0) or None,
+            "rating": rating.get("average") or None,
+            "rating_votes": rating.get("count") or 0,
+        }

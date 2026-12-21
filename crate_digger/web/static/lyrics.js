@@ -1,0 +1,252 @@
+"use strict";
+
+// The browser records short clips, the server identifies them, and this page
+// keeps its own clock between checks.
+(() => {
+  const CLIP_SECONDS = 10;
+  const RECHECK_SECONDS = 25;
+  const SILENCE_LEVEL = 0.008;
+  const SILENCE_SECONDS = 1.5;
+  const $ = id => document.getElementById(id);
+
+  let audio = null;          // { context, stream, analyser, processor }
+  let chunks = null;         // samples being recorded for identification
+  let song = null;           // { title, artist, lines, startedAt, speed }
+  let tracklist = [];
+  let trackIndex = -1;
+  let nudge = 0;
+  let quietSince = null;
+  let needsCheck = false;
+  let lastCheck = 0;
+  let busy = false;
+  let currentLine = -1;
+  let requestId = 0;
+
+  const now = () => performance.now() / 1000;
+  const status = text => { $("status").textContent = text; };
+  const position = () => (now() - song.startedAt) * (1 + song.speed) + nudge;
+  const loose = text => text.toLowerCase().replace(/\(.*?\)|\[.*?\]| - .*$/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+
+  function encodeWav(buffers, rate) {
+    const length = buffers.reduce((sum, b) => sum + b.length, 0);
+    const view = new DataView(new ArrayBuffer(44 + length * 2));
+    const text = (at, value) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+    text(0, "RIFF"); view.setUint32(4, 36 + length * 2, true); text(8, "WAVEfmt ");
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    text(36, "data"); view.setUint32(40, length * 2, true);
+    let at = 44;
+    for (const buffer of buffers) {
+      for (const sample of buffer) {
+        view.setInt16(at, Math.max(-1, Math.min(1, sample)) * 0x7fff, true);
+        at += 2;
+      }
+    }
+    return new Blob([view], { type: "audio/wav" });
+  }
+
+  async function show(title, artist, album, startedAt, speed, duration) {
+    const id = ++requestId;
+    const same = song && loose(song.title) === loose(title) && loose(song.artist) === loose(artist);
+    if (same) {                       // only correct the drift
+      song.startedAt = startedAt;
+      song.speed = speed;
+      return;
+    }
+    song = { title, artist, lines: [], startedAt, speed };
+    currentLine = -1;
+    nudge = 0;
+    $("now").textContent = `${artist}: ${title}`;
+    $("lines").replaceChildren();
+    const query = new URLSearchParams({ artist, title, album: album || "" });
+    if (duration) query.set("duration", duration);
+    try {
+      const lyrics = await api(`/api/lyrics?${query}`);
+      if (id !== requestId) return;
+      song.lines = lyrics.lines;
+      const text = lyrics.lines.length ? lyrics.lines.map(l => l.text || "♪")
+        : lyrics.instrumental ? ["Instrumental"]
+        : lyrics.plain ? ["(no timing available)", ...lyrics.plain.split("\n")]
+        : ["No lyrics found"];
+      $("lines").replaceChildren(...text.map(t => el("p", { textContent: t })));
+    } catch (error) {
+      status(error.message);
+    }
+  }
+
+  function selectTrack(index, startedAt) {
+    trackIndex = index;
+    const track = tracklist[index];
+    const record = $("record").selectedOptions[0];
+    [...$("tracks").children].forEach((li, i) => li.firstChild.classList.toggle("active", i === index));
+    show(track.title, record.dataset.artist, record.dataset.title, startedAt, 0, track.seconds);
+  }
+
+  async function identify() {
+    if (busy || !audio) return;
+    busy = true;
+    needsCheck = false;
+    const context = audio.context;
+    const startedRecording = now();
+    chunks = [];
+    await new Promise(resolve => setTimeout(resolve, CLIP_SECONDS * 1000));
+    const clip = chunks;
+    chunks = null;
+    try {
+      if (!audio) return;
+      const { match } = await api("/api/identify", encodeWav(clip, context.sampleRate), true);
+      if (!audio) return;
+      if (match) {
+        status(`Matched ${match.title}. Checking again in ${RECHECK_SECONDS}s.`);
+        const index = tracklist.findIndex(t => loose(t.title) === loose(match.title));
+        if (index >= 0) {
+          trackIndex = index;
+          [...$("tracks").children].forEach((li, i) => li.firstChild.classList.toggle("active", i === index));
+        }
+        show(match.title, match.artist, match.album, startedRecording - match.offset,
+             match.speed, index >= 0 ? tracklist[index].seconds : null);
+      } else {
+        status("No match yet. Still listening.");
+      }
+    } catch (error) {
+      status(error.message);
+      if (error.status === 501) stopChecking();   // identification not installed
+    } finally {
+      busy = false;
+      lastCheck = now();
+    }
+  }
+
+  let checking = true;
+  const stopChecking = () => { checking = false; };
+
+  // A gap followed by sound means the next track has started.
+  function watchSilence(level) {
+    if (level < SILENCE_LEVEL) {
+      quietSince ??= now();
+      return;
+    }
+    if (quietSince !== null && now() - quietSince >= SILENCE_SECONDS) {
+      if (trackIndex >= 0 && trackIndex + 1 < tracklist.length && song) {
+        selectTrack(trackIndex + 1, now());
+      }
+      needsCheck = true;
+    }
+    quietSince = null;
+  }
+
+  function highlight() {
+    if (!song || !song.lines.length) return;
+    const at = position();
+    let index = -1;
+    while (index + 1 < song.lines.length && song.lines[index + 1].time <= at) index++;
+    if (index === currentLine) return;
+    const paragraphs = $("lines").children;
+    paragraphs[currentLine]?.classList.remove("current");
+    currentLine = index;
+    const line = paragraphs[index];
+    if (line) {
+      line.classList.add("current");
+      $("lines").scrollTo({ top: line.offsetTop - $("lines").offsetTop - $("lines").clientHeight / 2,
+                            behavior: "smooth" });
+    }
+  }
+
+  function draw() {
+    highlight();
+    if (!audio) return;
+    const data = new Uint8Array(audio.analyser.frequencyBinCount);
+    audio.analyser.getByteFrequencyData(data);
+    const canvas = $("bars");
+    const paint = canvas.getContext("2d");
+    paint.clearRect(0, 0, canvas.width, canvas.height);
+    paint.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent");
+    const width = canvas.width / data.length;
+    data.forEach((value, i) => {
+      const height = value / 255 * canvas.height;
+      paint.fillRect(i * width, canvas.height - height, width - 1, height);
+    });
+    requestAnimationFrame(draw);
+  }
+
+  async function start() {
+    const deviceId = $("input").value;
+    // Voice call processing would distort music, so switch it all off.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: deviceId ? { exact: deviceId } : undefined,
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+    } });
+    const context = new AudioContext();
+    const source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 128;
+    const processor = context.createScriptProcessor(4096, 1, 1);
+    processor.onaudioprocess = event => {
+      const samples = event.inputBuffer.getChannelData(0);
+      if (chunks) chunks.push(new Float32Array(samples));
+      watchSilence(Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / samples.length));
+    };
+    source.connect(analyser);
+    source.connect(processor);
+    processor.connect(context.destination);   // outputs silence
+    audio = { context, stream, analyser, processor };
+    checking = true;
+    needsCheck = true;    // identify right away
+    $("listen").textContent = "Stop";
+    status("Listening...");
+    listInputs();
+    draw();
+  }
+
+  function stop() {
+    audio.stream.getTracks().forEach(t => t.stop());
+    audio.context.close();
+    audio = null;
+    $("listen").textContent = "Start listening";
+    status("Stopped.");
+  }
+
+  async function listInputs() {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const selected = $("input").value;
+    const inputs = devices.filter(d => d.kind === "audioinput" && d.label);
+    if (!inputs.length) return;
+    $("input").replaceChildren(el("option", { value: "", textContent: "Default microphone" }),
+      ...inputs.map(d => el("option", { value: d.deviceId, textContent: d.label })));
+    $("input").value = selected;
+  }
+
+  setInterval(() => {
+    if (audio && checking && (needsCheck || now() - lastCheck > RECHECK_SECONDS)) identify();
+    if (!audio) highlight();
+  }, 500);
+
+  $("listen").onclick = () => audio ? stop() : start().catch(e => status(`Cannot use the input: ${e.message}`));
+  $("input").onchange = () => { if (audio) { stop(); start(); } };
+  $("earlier").onclick = () => { nudge -= 0.5; };
+  $("later").onclick = () => { nudge += 0.5; };
+
+  // Clicking a track starts its lyrics by hand, with or without listening.
+  $("record").onchange = async () => {
+    trackIndex = -1;
+    tracklist = [];
+    $("tracks").replaceChildren();
+    const id = $("record").value;
+    if (!id) return;
+    try {
+      tracklist = await api(`/api/tracklist?album_id=${encodeURIComponent(id)}`);
+    } catch (error) {
+      return status(error.message);
+    }
+    $("tracks").replaceChildren(...tracklist.map((track, i) => el("li", {},
+      el("button", { textContent: `${i + 1}. ${track.title}`, onclick: () => selectTrack(i, now()) }))));
+  };
+
+  api("/api/records").then(records => $("record").append(...records.map(r => {
+    const option = el("option", { value: r.album_id,
+      textContent: `${r.owned ? "★ " : ""}${r.artist}: ${r.title}` });
+    Object.assign(option.dataset, { artist: r.artist, title: r.title });
+    return option;
+  })));
+})();

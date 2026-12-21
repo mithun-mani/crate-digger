@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>crate-digger</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>crate-digger</h1>
+    <nav>
+      <button data-view="picks" class="active">Picks</button>
+      <button data-view="review">Needs review <span id="review-count"></span></button>
+      <button data-view="lyrics">Lyrics</button>
+    </nav>
+  </header>
+
+  <main id="picks">
+    <form id="filters">
+      <label>Sort
+        <select name="sort">
+          <option value="best">Best overall</option>
+          <option value="taste">Taste fit</option>
+          <option value="value">Value (fit for the money)</option>
+          <option value="price">Lowest price</option>
+        </select>
+      </label>
+      <label>Max price <input name="max_price" type="number" min="0" step="1" placeholder="any"></label>
+      <label>Genre <select name="genre"><option value="">Any</option></select></label>
+      <label>Decade <select name="decade"><option value="">Any</option></select></label>
+      <label>Pressing <select name="pressing"><option value="">Any</option></select></label>
+      <label>Source
+        <select name="kind">
+          <option value="">All</option>
+          <option value="history">From your listening</option>
+          <option value="discovery">New to you</option>
+        </select>
+      </label>
+      <label>Owned
+        <select name="owned">
+          <option value="no">Hide owned</option>
+          <option value="all">Show all</option>
+          <option value="only">Only owned</option>
+        </select>
+      </label>
+    </form>
+    <p id="summary"></p>
+    <ol id="list"></ol>
+  </main>
+
+  <main id="review" hidden>
+    <p>These releases could not be matched to a studio album. Type the album they belong to, or ignore them.</p>
+    <ul id="review-list"></ul>
+  </main>
+
+  <main id="lyrics" hidden>
+    <section class="controls">
+      <label>Record on the turntable <select id="record"><option value="">Not selected</option></select></label>
+      <label>Input <select id="input"><option value="">Default microphone</option></select></label>
+      <button id="listen">Start listening</button>
+      <span class="nudge">
+        <button id="earlier" title="Lyrics are ahead of the music">-0.5s</button>
+        <button id="later" title="Lyrics are behind the music">+0.5s</button>
+      </span>
+    </section>
+    <p id="status">Press start, then put the needle down.</p>
+    <h2 id="now"></h2>
+    <ol id="tracks"></ol>
+    <div id="lines"></div>
+    <canvas id="bars" width="640" height="60"></canvas>
+  </main>
+
+  <script src="app.js"></script>
+  <script src="lyrics.js"></script>
+</body>
+</html>
