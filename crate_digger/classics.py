@@ -78,9 +78,6 @@ CLASSICS = [
         line.split("|") for line in _RAW.strip().splitlines())
 ]
 
-# MusicBrainz release group ids, for cover art.
-COVER_IDS: dict[str, str] = {}
-
 # Words in a genre name that place it in one of the families above.
 _FAMILY_WORDS = {
     "rock": ("rock", "psychedelic", "grunge"),
@@ -128,6 +125,14 @@ def load_prices(path: str | Path) -> dict:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         return {}
+
+
+def cover_url(path: str | Path, cover_id: str) -> str | None:
+    """The image address for a "d<master id>" cover, from the checked prices."""
+    for entry in load_prices(path).values():
+        if f"d{entry.get('master_id')}" == cover_id:
+            return entry.get("image")
+    return None
 
 
 def _name(classic: dict) -> str:
@@ -185,7 +190,8 @@ def suggest(conn: sqlite3.Connection, prices: dict | None = None,
 
     def shelf(items):
         return [{k: c[k] for k in ("artist", "title", "year", "note", "families")}
-                | {"mbid": COVER_IDS.get(_name(c))}
+                | {"cover": f"d{prices[_name(c)]['master_id']}"
+                   if prices.get(_name(c), {}).get("image") else None}
                 | {"typical": typical(c), "cheap": typical(c) is not None and typical(c) <= CHEAP}
                 for c in sorted(items, key=lambda c: (key(c["artist"]), c["year"]))]
 

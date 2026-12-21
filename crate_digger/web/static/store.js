@@ -33,8 +33,8 @@
   function tile(album) {
     const id = idOf(album.artist, album.title);
     const art = el("div", { className: "art" }, el("span", { textContent: album.title }));
-    if (album.mbid) {
-      const img = el("img", { alt: "", loading: "lazy", src: `/api/cover/${encodeURIComponent(album.mbid)}` });
+    if (album.cover) {
+      const img = el("img", { alt: "", loading: "lazy", src: `/api/cover/${encodeURIComponent(album.cover)}` });
       img.onerror = () => img.remove();
       art.append(img);
     }

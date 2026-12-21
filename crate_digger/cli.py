@@ -6,8 +6,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import budget, db, demo, library, matching, pipeline, ranking, synth
+from . import budget, classics, db, demo, export, library, matching, pipeline, ranking, synth
 from .config import load_config
+from .covers import CoverCache, cover_folder
 from .sources.http import SourceError
 
 DEMO_DB = "data/demo/crate.db"
@@ -56,6 +57,8 @@ def _parser() -> argparse.ArgumentParser:
                      help="compare by lowest listing or VG+ estimate")
     cmd.add_argument("--why", action="store_true", help="include the explanation")
     add("classics", "check what the dollar bin classics go for on Discogs")
+    cmd = add("export", "save the store list as one file for your phone")
+    cmd.add_argument("path", nargs="?", default="data/crate-list.html")
     cmd = add("budget", "best set of albums for an amount of money")
     cmd.add_argument("amount", type=float)
     cmd.add_argument("--basis", choices=ranking.BASES, default="lowest")
@@ -125,6 +128,14 @@ def main(argv: list[str] | None = None) -> int:
                 conn, sort=args.sort, max_price=args.max_price, genre=args.genre,
                 decade=args.decade, pressing=args.pressing, owned=args.owned, kind=args.kind, limit=args.limit, basis=args.basis,
             ), args.why)
+        if args.command == "export":
+            covers = CoverCache(
+                cover_folder(db_path), config.user_agent,
+                lookup=lambda cover_id: classics.cover_url(classics.price_file(db_path), cover_id))
+            page = export.build(conn, covers,
+                                classics.load_prices(classics.price_file(db_path)))
+            Path(args.path).write_text(page, encoding="utf-8")
+            print(f"Saved {args.path} ({len(page) / 1e6:.1f} MB). Send it to your phone.")
         if args.command == "budget":
             result = budget.best_set(conn, args.amount, args.basis)
             _print_picks(result["albums"], why=False)

@@ -63,6 +63,9 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 - **Store list:** a grid of covers to hunt for, with your wishlist, picks and
   widely pressed **dollar bin classics**, plus artists to flip through. Filter by
   genre, decade or price, and tap an album to tick it off.
+- **Export to phone:** saves that list, covers included, as one HTML file that
+  works offline. AirDrop it or save it to iCloud Drive, then open it on the
+  phone. Also: `python3 -m crate_digger export`.
 - **Wishlist:** set a target price. Each price check is kept, so you can see the
   trend. Prices are only checked when you ask.
 - **Update:** import a history folder and refresh data without the terminal.
@@ -113,7 +116,7 @@ for sale), picks also show its estimated Near Mint and VG+ prices.
 
 ## Disk use
 
-Cover art is one small file (about 30 KB) per album in `data/covers/`, shared
+Cover art is one small file (about 30 to 70 KB) per album in `data/covers/`, shared
 with the sample library and capped at 100 MB. The covers shown longest ago are
 dropped first. Saved API answers live in the database and expire after 30 days.
 It is always safe to delete `data/covers/`.

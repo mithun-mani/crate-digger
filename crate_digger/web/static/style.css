@@ -78,6 +78,9 @@ details.more > div { display: flex; flex-wrap: wrap; gap: 10px 14px; width: 100%
 #review-list > li { align-items: center; flex-wrap: wrap; }
 pre { white-space: pre-wrap; color: var(--muted); font-size: 12px; }
 
+.button { border-radius: 99px; padding: 8px 16px; text-decoration: none; white-space: nowrap; }
+.button.primary { background: var(--solid); color: var(--on-solid); }
+.store-bar { flex-wrap: wrap; }
 .store-bar { display: flex; gap: 8px; margin-bottom: 14px; }
 .store-bar input { flex: 1; min-width: 0; padding: 9px 16px; border-radius: 99px; }
 .store-bar select { border-radius: 99px; }

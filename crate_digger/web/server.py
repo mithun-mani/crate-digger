@@ -7,12 +7,13 @@ import mimetypes
 import socketserver
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import budget, classics, db, library, matching, ranking, storelist, turntable, wishlist
+from .. import budget, classics, db, export, library, matching, ranking, storelist, turntable, wishlist
 from ..covers import CoverCache, cover_folder, image_type
 from ..enrich import save_tracklist
 from ..lyrics import lrclib, recognize
@@ -41,14 +42,19 @@ class App:
         self.recognizer_factory = recognizer_factory
         self.transport = transport
         extra = {"transport": transport} if transport else {}
-        self.covers = CoverCache(cover_folder(db_path), config.user_agent, **extra)
+        self.covers = CoverCache(
+            cover_folder(db_path), config.user_agent,
+            lookup=lambda cover_id: classics.cover_url(classics.price_file(db_path), cover_id),
+            **extra)
 
     def prefetch_covers(self) -> None:
         conn = db.connect(self.db_path)
         try:
             mbids = [pick["mbid"] for pick in ranking.recommendations(conn, owned="all")
                      if pick["mbid"]]
-            mbids += [a["mbid"] for a in storelist.build(conn)["albums"] if a["mbid"]]
+            mbids += [a["cover"] for a in storelist.build(
+                conn, classics.load_prices(classics.price_file(self.db_path)))["albums"]
+                if a["cover"]]
         finally:
             conn.close()
         self.covers.prefetch(mbids)
@@ -173,9 +179,11 @@ def make_handler(app: App):
             pass
 
         def _send(self, status: int, content: bytes, content_type: str,
-                  cache: str = "no-store"):
+                  cache: str = "no-store", filename: str | None = None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
+            if filename:
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.send_header("Content-Length", str(len(content)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", cache)
@@ -207,10 +215,22 @@ def make_handler(app: App):
             finally:
                 conn.close()
 
+        def _export(self):
+            conn = db.connect(app.db_path)
+            try:
+                page = export.build(
+                    conn, app.covers, classics.load_prices(classics.price_file(app.db_path)))
+            finally:
+                conn.close()
+            self._send(200, page.encode(), "text/html; charset=utf-8",
+                       filename=f"crate-list-{time.strftime('%Y-%m-%d')}.html")
+
         def do_GET(self):
             if not self._local():
                 return self._json(403, {"error": "Forbidden"})
             url = urlsplit(self.path)
+            if url.path == "/api/store-export":
+                return self._export()
             if url.path.startswith("/api/cover/"):
                 image = app.covers.get(url.path.removeprefix("/api/cover/"))
                 if image is None:

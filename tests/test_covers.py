@@ -51,6 +51,12 @@ class CoverTests(unittest.TestCase):
     def test_sample_library_shares_the_real_folder(self):
         self.assertEqual(cover_folder("data/demo/crate.db"), cover_folder("data/crate.db"))
 
+    def test_discogs_art_only_from_discogs(self):
+        cache = self.cache(200, b"art")
+        cache.lookup = {"d1": "https://i.discogs.com/x.jpg", "d2": "https://evil.example/x"}.get
+        self.assertEqual([cache.get("d1"), cache.get("d2"), cache.get("d3")], [b"art", None, None])
+        self.assertEqual(self.calls, ["https://i.discogs.com/x.jpg"])
+
     def test_only_accepts_ids(self):
         self.assertIsNone(self.cache(200, b"x").get("../../config.toml"))
         self.assertEqual(self.calls, [])

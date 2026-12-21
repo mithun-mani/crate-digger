@@ -61,6 +61,11 @@ class Discogs:
         data = self._get("database/search", type="master", artist=artist,
                          release_title=display_name(title), per_page=20) or {}
         results = data.get("results") or []
+        if not results:  # some names defeat the field search, such as "The B-52's"
+            data = self._get("database/search", type="master",
+                             q=f"{artist} {display_name(title)}", per_page=20) or {}
+            results = [r for r in data.get("results") or []
+                       if similarity(r.get("title", "").split(" - ", 1)[-1], title) >= 0.85]
         if not results:
             return None
 
@@ -91,7 +96,8 @@ class Discogs:
         `typical` is the middle of the cheapest listings for the three most owned
         pressings. It ignores condition and shipping.
         """
-        found = {"typical": None, "lowest": None, "for_sale": 0, "master_id": None}
+        found = {"typical": None, "lowest": None, "for_sale": 0, "master_id": None,
+                 "image": None}
         master = self.find_master(artist, title)
         if master is None:
             return found
@@ -111,6 +117,7 @@ class Discogs:
             "lowest": summary.get("lowest_price"),
             "for_sale": summary.get("num_for_sale") or 0,
             "master_id": master,
+            "image": next((i.get("uri") for i in summary.get("images") or []), None),
         }
 
     def album_offer(self, artist: str, title: str, album_year: int | None) -> dict:

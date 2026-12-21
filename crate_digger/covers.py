@@ -17,6 +17,8 @@ from .sources.http import SourceError, urllib_transport
 
 _MBID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _URL = "https://coverartarchive.org/release-group/{}/front-250"
+_DISCOGS_ID = re.compile(r"d\d+")  # classics use the art Discogs sent with prices
+_DISCOGS_HOST = "https://i.discogs.com/"
 MAX_BYTES = 100 * 1024 * 1024  # thousands of covers at about 30 KB each
 RETRY_MISSING_AFTER = 30 * 86_400  # art may have been added since
 ABANDONED_AFTER = 3600  # a half written file this old will never be finished
@@ -33,7 +35,8 @@ def image_type(data: bytes) -> str:
 
 class CoverCache:
     def __init__(self, folder: str | Path, user_agent: str, transport=urllib_transport,
-                 max_bytes: int = MAX_BYTES):
+                 max_bytes: int = MAX_BYTES, lookup=lambda cover_id: None):
+        self.lookup = lookup  # image address for a Discogs cover id
         self.max_bytes = max_bytes
         self._lock = threading.Lock()
         self._downloads: dict[str, threading.Lock] = {}
@@ -43,7 +46,7 @@ class CoverCache:
 
     def get(self, mbid: str) -> bytes | None:
         """The image, or None if there is none or it cannot be fetched now."""
-        if not _MBID.fullmatch(mbid):
+        if not (_MBID.fullmatch(mbid) or _DISCOGS_ID.fullmatch(mbid)):
             return None
         with self._lock:
             download = self._downloads.setdefault(mbid, threading.Lock())
@@ -60,8 +63,13 @@ class CoverCache:
             pass
         if missing.exists() and time.time() - missing.stat().st_mtime < RETRY_MISSING_AFTER:
             return None
+        url = _URL.format(mbid)
+        if _DISCOGS_ID.fullmatch(mbid):
+            url = self.lookup(mbid)
+            if not (url or "").startswith(_DISCOGS_HOST):
+                return None
         try:
-            status, _, body = self.transport(_URL.format(mbid), {"User-Agent": self.user_agent})
+            status, _, body = self.transport(url, {"User-Agent": self.user_agent})
         except SourceError:
             return None
         self.folder.mkdir(parents=True, exist_ok=True)

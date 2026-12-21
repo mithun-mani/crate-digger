@@ -23,7 +23,7 @@ def build(conn: sqlite3.Connection, prices: dict | None = None) -> dict:
     picks = [p for p in everything if not p["owned"]]
     picks.sort(key=lambda p: not p["wished"])  # stable: the wishlist survives the cut
     albums = [{
-        "artist": p["artist"], "title": p["title"], "year": p["year"], "mbid": p["mbid"],
+        "artist": p["artist"], "title": p["title"], "year": p["year"], "cover": p["mbid"],
         "source": "picks", "wished": p["wished"],
         "new": p["kind"] == "discovery" or p["barely"],
         "online": p["price"], "sample": p["sample_price"], "note": "",
@@ -41,7 +41,7 @@ def build(conn: sqlite3.Connection, prices: dict | None = None) -> dict:
                 continue
             albums.append({
                 "artist": c["artist"], "title": c["title"], "year": c["year"],
-                "mbid": c["mbid"], "source": source, "wished": False, "new": True,
+                "cover": c["cover"], "source": source, "wished": False, "new": True,
                 "online": c["typical"], "sample": False, "note": c["note"], "fair": None,
                 "genres": c["families"],
             })
