@@ -54,6 +54,16 @@ a { color: var(--accent); }
   .side { width: 100%; text-align: left; }
 }
 .controls { margin: 12px 0; }
+#store-albums, #store-artists { list-style: none; padding: 0; }
+#store-artists { columns: 3 180px; }
+.tick { flex-direction: row; gap: 8px; align-items: baseline; font-size: 15px;
+        color: var(--text); break-inside: avoid; padding: 2px 0; }
+@media print {
+  :root { --bg: #fff; --card: #fff; --text: #000; --muted: #333; --line: #999; }
+  header, .controls { display: none !important; }
+  main { max-width: none; padding: 0; }
+  .tick, .tick span { font-size: 11pt; }
+}
 .reached { border-color: var(--accent) !important; }
 .spark { color: var(--accent); display: block; margin: 4px 0; }
 pre { white-space: pre-wrap; color: var(--muted); font-size: 13px; }

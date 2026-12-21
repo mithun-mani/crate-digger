@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import budget, db, library, matching, ranking, turntable, wishlist
+from .. import budget, db, library, matching, ranking, storelist, turntable, wishlist
 from ..covers import CoverCache, cover_folder, image_type
 from ..enrich import save_tracklist
 from ..lyrics import lrclib, recognize
@@ -73,6 +73,10 @@ class App:
             return wishlist.items(conn)
         if path == "/api/budget":
             return budget.best_set(conn, float(query["budget"]), query.get("basis", "lowest"))
+        if path == "/api/store-list":
+            return storelist.build(
+                conn, query.get("show", "all"),
+                float(query["max_price"]) if query.get("max_price") else None)
         if path == "/api/spins":
             return turntable.recent_spins(conn)
         if path == "/api/job":

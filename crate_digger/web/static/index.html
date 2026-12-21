@@ -12,6 +12,7 @@
     <nav>
       <button data-view="picks" class="active">Picks</button>
       <button data-view="bin">Bargain bin</button>
+      <button data-view="store">Store list</button>
       <button data-view="wishlist">Wishlist <span id="wish-count"></span></button>
       <button data-view="budget">Budget</button>
       <button data-view="update">Update</button>
@@ -88,6 +89,28 @@
     <p class="meta">Cheap listings are often worn, and shipping can cost more than the record. Buying several from one seller helps.</p>
     <p id="bin-summary"></p>
     <ul id="bin-list" class="cards"></ul>
+  </main>
+
+  <main id="store" hidden>
+    <form id="store-form" class="controls">
+      <label>Include <select name="show">
+        <option value="all">All my picks</option>
+        <option value="explore">What I have not played much</option>
+        <option value="wishlist">Wishlist only</option>
+      </select></label>
+      <label>Listed online under <select name="max_price">
+        <option value="">Any price</option>
+        <option value="5">5</option>
+        <option value="10">10</option>
+        <option value="20">20</option>
+      </select></label>
+      <button type="button" id="print">Print or save as PDF</button>
+    </form>
+    <p class="meta">★ wishlist, + new to you. "Fair" is the VG+ estimate: a shop price well under it is a good find if the record looks clean.</p>
+    <h3>Albums to hunt</h3>
+    <ul id="store-albums"></ul>
+    <h3>Artists to flip through</h3>
+    <ul id="store-artists"></ul>
   </main>
 
   <main id="wishlist" hidden>

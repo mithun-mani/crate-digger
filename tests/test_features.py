@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 
-from crate_digger import budget, db, demo, ranking, turntable, wishlist
+from crate_digger import budget, db, demo, library, ranking, storelist, turntable, wishlist
 from crate_digger.config import Config
 from crate_digger.web.jobs import Job
 
@@ -55,6 +55,21 @@ class BarelyPlayedTests(unittest.TestCase):
         self.assertEqual(sorted(titles("history")), ["Dabbled", "Loved"])
         with self.assertRaises(ValueError):
             titles("nonsense")
+
+
+class StoreListTests(unittest.TestCase):
+    def test_shelf_order_price_limit_and_wishlist(self):
+        history, conn = priced_history(("Zed", "The Animals", 3, 12), ("Mid", "Beck", 30, None),
+                                       ("Own", "Cake", 2, None))
+        library.set_mark(conn, history.album_id("Own"), "owned")
+        everything = storelist.build(conn)
+        self.assertEqual([a["title"] for a in everything["albums"]], ["Zed", "Mid"])
+        self.assertEqual(everything["artists"], ["The Animals", "Beck", "Cake"])
+        self.assertEqual([a["title"] for a in storelist.build(conn, max_price=5)["albums"]], ["Zed"])
+        wishlist.save(conn, history.album_id("Mid"))
+        self.assertEqual([a["title"] for a in storelist.build(conn, max_price=5)["albums"]],
+                         ["Zed", "Mid"])
+        self.assertEqual([a["title"] for a in storelist.build(conn, "wishlist")["albums"]], ["Mid"])
 
 
 class BudgetTests(unittest.TestCase):
