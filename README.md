@@ -48,7 +48,19 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 | `recommend` | Ranked picks in the terminal, with filters and `--why` |
 | `review` | Releases that could not be matched (fix them in the web app) |
 | `collection file.csv` | Mark a Discogs collection export as owned |
-| `serve` | The web app: picks, review list and lyrics |
+| `budget 100` | The best set of albums for that amount |
+| `serve` | The web app |
+
+## In the web app
+
+- **Compare prices by** lowest listing or VG+ estimate (needs Discogs seller
+  settings for real estimates).
+- **Wishlist:** set a target price. Each price check is kept, so you can see the
+  trend. Prices are only checked when you ask.
+- **Budget:** the set of albums that fits an amount with the most taste fit.
+- **Update:** import a history folder and refresh data without the terminal.
+- **Turntable:** full screen lyrics, and a log of records played. A logged record
+  is marked as owned and gives its artist a small boost in your picks.
 
 ## Live lyrics
 
@@ -90,6 +102,13 @@ for sale), picks also show its estimated Near Mint and VG+ prices.
   Archive and kept in `data/`; while listening, short audio clips are fingerprinted and sent to
   Shazam.
 - The web app only accepts connections from this computer.
+
+## Disk use
+
+Cover art is one small file (about 30 KB) per album in `data/covers/`, shared
+with the sample library and capped at 100 MB. The covers shown longest ago are
+dropped first. Saved API answers live in the database and expire after 30 days.
+It is always safe to delete `data/covers/`.
 
 ## Development
 

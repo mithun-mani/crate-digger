@@ -11,6 +11,9 @@
     <h1>crate-digger</h1>
     <nav>
       <button data-view="picks" class="active">Picks</button>
+      <button data-view="wishlist">Wishlist <span id="wish-count"></span></button>
+      <button data-view="budget">Budget</button>
+      <button data-view="update">Update</button>
       <button data-view="review">Needs review <span id="review-count"></span></button>
       <button data-view="lyrics">Lyrics</button>
     </nav>
@@ -24,6 +27,12 @@
           <option value="taste">Taste fit</option>
           <option value="value">Value (fit for the money)</option>
           <option value="price">Lowest price</option>
+        </select>
+      </label>
+      <label>Compare prices by
+        <select name="basis">
+          <option value="lowest">Lowest listing</option>
+          <option value="vg_plus">VG+ estimate</option>
         </select>
       </label>
       <label>Max price <input name="max_price" type="number" min="0" step="1" placeholder="any"></label>
@@ -49,6 +58,43 @@
     <ol id="list"></ol>
   </main>
 
+  <main id="wishlist" hidden>
+    <div class="controls">
+      <button id="check-wishlist">Check prices now</button>
+      <span class="meta">Set a target and it is marked when the lowest listing reaches it.</span>
+    </div>
+    <ul id="wish-list" class="cards"></ul>
+  </main>
+
+  <main id="budget" hidden>
+    <form id="budget-form" class="controls">
+      <label>I have <input name="budget" type="number" min="1" max="5000" step="1" value="100" required></label>
+      <label>Compare prices by
+        <select name="basis">
+          <option value="vg_plus">VG+ estimate</option>
+          <option value="lowest">Lowest listing</option>
+        </select>
+      </label>
+      <button>What should I buy?</button>
+    </form>
+    <p id="budget-summary"></p>
+    <ul id="budget-list" class="cards"></ul>
+  </main>
+
+  <main id="update" hidden>
+    <p>Fetching runs in the background. You can keep browsing, and it is safe to run again.</p>
+    <form id="import-form" class="controls">
+      <label>Spotify history folder <input name="folder" placeholder="data/my_spotify_data" size="36"></label>
+      <button>Import and update everything</button>
+    </form>
+    <div class="controls">
+      <button data-steps="match enrich discover prices">Update everything</button>
+      <button data-steps="prices">Refresh prices only</button>
+    </div>
+    <p id="job-state"></p>
+    <pre id="job-log"></pre>
+  </main>
+
   <main id="review" hidden>
     <p>These releases could not be matched to a studio album. Type the album they belong to, or ignore them.</p>
     <ul id="review-list"></ul>
@@ -59,16 +105,24 @@
       <label>Record on the turntable <select id="record"><option value="">Not selected</option></select></label>
       <label>Input <select id="input"><option value="">Default microphone</option></select></label>
       <button id="listen">Start listening</button>
+      <button id="fullscreen">Full screen</button>
       <span class="nudge">
         <button id="earlier" title="Lyrics are ahead of the music">-0.5s</button>
         <button id="later" title="Lyrics are behind the music">+0.5s</button>
       </span>
     </section>
     <p id="status">Press start, then put the needle down.</p>
-    <h2 id="now"></h2>
+    <div id="playing">
+      <img id="art" alt="" hidden>
+      <h2 id="now"></h2>
+    </div>
     <ol id="tracks"></ol>
     <div id="lines"></div>
     <canvas id="bars" width="640" height="60"></canvas>
+    <section id="history" hidden>
+      <h3>Recently on the turntable</h3>
+      <ul id="spins"></ul>
+    </section>
   </main>
 
   <script src="app.js"></script>

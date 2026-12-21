@@ -93,6 +93,26 @@ CREATE TABLE IF NOT EXISTS recommendations (
     explanation TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS wishlist (
+    album_id INTEGER PRIMARY KEY REFERENCES albums (id),
+    target REAL,                   -- what the owner is willing to pay
+    added_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS price_history (
+    album_id INTEGER NOT NULL REFERENCES albums (id),
+    checked_at REAL NOT NULL,
+    lowest REAL,
+    vg_plus REAL,
+    currency TEXT
+);
+
+-- Records played on the turntable.
+CREATE TABLE IF NOT EXISTS spins (
+    album_id INTEGER NOT NULL REFERENCES albums (id),
+    played_at REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS http_cache (
     url TEXT PRIMARY KEY,
     body TEXT,                     -- NULL records a "not found" answer
@@ -115,6 +135,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path), timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")  # read while an update is writing
     conn.executescript(SCHEMA)
     return conn
 

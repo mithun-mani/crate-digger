@@ -38,6 +38,18 @@ function markButton(pick, mark, label, on) {
   return button;
 }
 
+function wishButton(pick) {
+  const button = el("button", { type: "button",
+    textContent: pick.wished ? "On wishlist (remove)" : "Add to wishlist" });
+  button.onclick = async () => {
+    await api("/api/wishlist", { album_id: pick.album_id, remove: pick.wished });
+    pick.wished = !pick.wished;
+    button.textContent = pick.wished ? "On wishlist (remove)" : "Add to wishlist";
+    loadWishlist();
+  };
+  return button;
+}
+
 function card(pick) {
   const meta = [pick.year, pick.genres.slice(0, 2).join(", "), `taste ${Math.round(pick.taste)}`]
     .filter(Boolean).join(" · ");
@@ -48,12 +60,13 @@ function card(pick) {
   const age = pick.priced_at ? Math.round((Date.now() / 1000 - pick.priced_at) / 3600) : 0;
   const note = pick.price === null ? "no price yet"
     : pick.sample_price ? "sample price, not real"
-    : `lowest listing, ${age < 1 ? "just checked" : `checked ${age}h ago`}`;
+    : `${pick.basis === "vg_plus" ? "VG+ estimate" : "lowest listing"}, ` +
+      (age < 1 ? "just checked" : `checked ${age}h ago`);
 
   const { near_mint: mint, vg_plus: good } = pick.suggested;
   const estimates = [mint && `Near Mint ${mint.toFixed(2)}`, good && `VG+ ${good.toFixed(2)}`]
     .filter(Boolean).join(", ");
-  const worn = good && pick.price !== null && pick.price < 0.75 * good;
+  const worn = pick.basis === "lowest" && good && pick.price !== null && pick.price < 0.75 * good;
 
   return el("li", {},
     cover(pick),
@@ -65,6 +78,7 @@ function card(pick) {
       el("p", { textContent: pick.explanation }),
       el("div", { className: "actions" },
         markButton(pick, "owned", pick.owned ? "I don't own this" : "I own this", !pick.owned),
+        wishButton(pick),
         markButton(pick, "hidden", "Not interested", true))),
     el("div", { className: "side" },
       el("div", { className: "price",
@@ -79,6 +93,7 @@ function card(pick) {
 async function loadPicks() {
   const query = new URLSearchParams(new FormData(filters));
   const picks = await api(`/api/recommendations?${query}`);
+  if (query.toString() !== new URLSearchParams(new FormData(filters)).toString()) return;
   document.getElementById("list").replaceChildren(...picks.map(card));
   document.getElementById("summary").textContent =
     picks.length ? `${picks.length} albums` : "Nothing matches. Relax a filter or import a history.";
@@ -114,6 +129,121 @@ async function loadReview() {
   }));
 }
 
+const money = (value, currency) => `${value.toFixed(2)} ${currency || ""}`.trim();
+
+function sparkline(history) {
+  const values = history.map(h => h.lowest).filter(v => v !== null);
+  if (values.length < 2) return null;
+  const low = Math.min(...values), span = Math.max(...values) - low || 1;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "spark");
+  svg.setAttribute("width", "160");
+  svg.setAttribute("height", "32");
+  const line = document.createElementNS(svg.namespaceURI, "polyline");
+  line.setAttribute("fill", "none");
+  line.setAttribute("stroke", "currentColor");
+  line.setAttribute("stroke-width", "2");
+  line.setAttribute("points", values.map((v, i) =>
+    `${2 + i * 156 / (values.length - 1)},${29 - (v - low) / span * 26}`).join(" "));
+  svg.append(line);
+  return svg;
+}
+
+function wishCard(item) {
+  const target = el("input", { type: "number", min: "1", step: "1", placeholder: "target",
+    value: item.target ?? "" });
+  target.onchange = async () => {
+    await api("/api/wishlist", { album_id: item.album_id, target: target.value });
+    loadWishlist();
+  };
+  const facts = [
+    item.lowest === null ? "no price yet" : `lowest ${money(item.lowest, item.currency)}`,
+    item.vg_plus && `VG+ about ${money(item.vg_plus, item.currency)}`,
+    item.change !== null && `${item.change <= 0 ? "down" : "up"} ${Math.abs(item.change).toFixed(2)} since first check`,
+    `${item.history.length} price check${item.history.length === 1 ? "" : "s"}`,
+    item.is_sample === 1 && "sample price, not real",
+  ].filter(Boolean).join(" · ");
+  const remove = el("button", { textContent: "Remove", onclick: async () => {
+    await api("/api/wishlist", { album_id: item.album_id, remove: true });
+    loadWishlist();
+    loadPicks();
+  } });
+  return el("li", { className: item.reached ? "reached" : "" },
+    cover(item),
+    el("div", { className: "body" },
+      el("h3", { textContent: `${item.artist}: ${item.title}` },
+        item.reached && el("span", { className: "badge", textContent: "at your price" })),
+      el("div", { className: "meta", textContent: facts }),
+      sparkline(item.history),
+      el("div", { className: "actions" }, el("label", {}, "Target price", target), remove,
+        item.release_id && el("a", { href: `https://www.discogs.com/sell/release/${item.release_id}`,
+          target: "_blank", rel: "noreferrer", textContent: "Discogs" }))));
+}
+
+async function loadWishlist() {
+  const items = await api("/api/wishlist");
+  const reached = items.filter(i => i.reached).length;
+  document.getElementById("wish-count").textContent =
+    items.length ? `(${reached ? `${reached} at price` : items.length})` : "";
+  document.getElementById("wish-list").replaceChildren(...items.map(wishCard));
+}
+
+document.getElementById("budget-form").onsubmit = async event => {
+  event.preventDefault();
+  const summary = document.getElementById("budget-summary");
+  try {
+    const result = await api(`/api/budget?${new URLSearchParams(new FormData(event.target))}`);
+    summary.textContent = result.albums.length
+      ? `${result.albums.length} albums for ${money(result.total, result.albums[0].currency)}, ` +
+        `${result.left.toFixed(2)} left over. Shipping not included.`
+      : "Nothing priced fits that amount.";
+    document.getElementById("budget-list").replaceChildren(...result.albums.map(card));
+  } catch (error) {
+    summary.textContent = error.message;
+  }
+};
+
+let polling = false;
+async function watchJob() {
+  if (polling) return;
+  polling = true;
+  const state = document.getElementById("job-state");
+  let job;
+  do {
+    job = await api("/api/job");
+    state.textContent = job.demo ? "Updates are off in the sample library."
+      : job.running ? "Working..." : job.error ? `Stopped: ${job.error}` : "";
+    document.getElementById("job-log").textContent = job.messages.join("\n");
+    document.querySelectorAll("#update button, #check-wishlist")
+      .forEach(b => { b.disabled = job.running || job.demo; });
+    if (job.running) await new Promise(resolve => setTimeout(resolve, 2000));
+  } while (job.running);
+  polling = false;
+  if (job.messages.length) { loadPicks(); loadWishlist(); loadReview(); }
+}
+
+async function startUpdate(steps, folder) {
+  try {
+    await api("/api/update", { steps, folder });
+    watchJob();
+  } catch (error) {
+    document.getElementById("job-state").textContent = error.message;
+  }
+}
+
+document.querySelectorAll("[data-steps]").forEach(button => {
+  button.onclick = () => startUpdate(button.dataset.steps.split(" "));
+});
+document.getElementById("import-form").onsubmit = event => {
+  event.preventDefault();
+  const folder = event.target.elements.folder.value.trim();
+  if (folder) startUpdate(["match", "enrich", "discover", "prices"], folder);
+};
+document.getElementById("check-wishlist").onclick = () => {
+  document.querySelector("[data-view=update]").click();
+  startUpdate(["wishlist"]);
+};
+
 document.querySelectorAll("nav button").forEach(button => {
   button.onclick = () => {
     document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === button));
@@ -124,3 +254,5 @@ filters.onsubmit = event => event.preventDefault();
 filters.oninput = loadPicks;
 loadOptions().then(loadPicks);
 loadReview();
+loadWishlist();
+watchJob();

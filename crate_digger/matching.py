@@ -108,6 +108,7 @@ def _match_release(conn, mb, source, totals: dict) -> None:
         (source["artist_key"], source["album_key"]),
     ).fetchall()
     for track in tracks:
+        conn.commit()  # do not hold the write lock across network calls
         keys = (source["artist_key"], source["album_key"], track["track_key"])
         if group and is_album(group):
             _set(conn, *keys, _remember(conn, artist, group), "matched")

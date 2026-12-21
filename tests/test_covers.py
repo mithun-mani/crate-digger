@@ -1,7 +1,9 @@
+import os
 import tempfile
 import unittest
+from pathlib import Path
 
-from crate_digger.covers import CoverCache
+from crate_digger.covers import CoverCache, cover_folder
 
 MBID = "12345678-1234-1234-1234-123456789abc"
 
@@ -30,6 +32,24 @@ class CoverTests(unittest.TestCase):
             cache.get(MBID)
             cache.get(MBID)
             self.assertEqual(len(self.calls), expected_calls)
+
+    def test_cleanup_keeps_the_recently_shown_within_the_limit(self):
+        cache = self.cache(200, b"x" * 10)
+        cache.max_bytes = 25
+        ids = [MBID[:-1] + digit for digit in "123"]
+        for age, mbid in zip((300, 200, 100), ids):
+            cache.get(mbid)
+            stamp = 2_000_000_000 - age
+            os.utime(Path(self.folder, f"{mbid}.img"), (stamp, stamp))
+        leftover = Path(self.folder, f"{MBID}.99-1")
+        leftover.touch()
+        os.utime(leftover, (0, 0))
+        self.assertEqual(cache.cleanup(), 2)
+        self.assertEqual(sorted(p.name for p in Path(self.folder).iterdir()),
+                         [f"{ids[1]}.img", f"{ids[2]}.img"])
+
+    def test_sample_library_shares_the_real_folder(self):
+        self.assertEqual(cover_folder("data/demo/crate.db"), cover_folder("data/crate.db"))
 
     def test_only_accepts_ids(self):
         self.assertIsNone(self.cache(200, b"x").get("../../config.toml"))

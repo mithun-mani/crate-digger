@@ -51,6 +51,12 @@ def _ssl_context() -> ssl.SSLContext:
     return ssl.create_default_context()
 
 
+def prune_cache(conn: sqlite3.Connection) -> None:
+    """Drop saved answers too old for any caller to accept."""
+    conn.execute("DELETE FROM http_cache WHERE fetched_at < ?", (time.time() - 30 * DAY,))
+    conn.commit()
+
+
 class FailureGuard:
     """Skip an item that fails, but give up if a service keeps failing."""
 

@@ -12,7 +12,8 @@ from .sources.http import FailureGuard
 
 
 def _priority(conn: sqlite3.Connection) -> list[int]:
-    """Albums worth spending API calls on, best first."""
+    """Albums worth spending API calls on: wishlist first, then best."""
+    wished = [row[0] for row in conn.execute("SELECT album_id FROM wishlist")]
     history = [s.album_id for s in album_stats(conn)]
     found = [row[0] for row in conn.execute(
         "SELECT album_id FROM candidates ORDER BY similarity DESC, popularity_rank")]
@@ -20,7 +21,7 @@ def _priority(conn: sqlite3.Connection) -> list[int]:
     mixed = []
     for i in range(max(len(history), len(found))):
         mixed += history[i * 3:i * 3 + 3] + found[i:i + 1]
-    return list(dict.fromkeys(mixed))
+    return list(dict.fromkeys(wished + mixed))
 
 
 def save_tracklist(conn: sqlite3.Connection, album_id: int, tracks: list) -> None:
@@ -59,11 +60,11 @@ def enrich(conn: sqlite3.Connection, mb, limit: int = 100,
 
 
 def update_prices(conn: sqlite3.Connection, discogs, limit: int = 50,
-                  progress=lambda message: None) -> int:
+                  progress=lambda message: None, only: list[int] | None = None) -> int:
     """Fetch Discogs prices that are missing or out of date."""
     done = 0
     guard = FailureGuard(progress)
-    for album_id in _priority(conn):
+    for album_id in _priority(conn) if only is None else only:
         if done >= limit:
             break
         fresh = conn.execute(
@@ -82,6 +83,12 @@ def update_prices(conn: sqlite3.Connection, discogs, limit: int = 50,
                  offer["latest_pressing_year"], offer["rating"], offer["rating_votes"],
                  time.time()),
             )
+            estimates = [p["suggested"]["vg_plus"] for p in offer["pressings"]
+                         if p.get("suggested", {}).get("vg_plus")]
+            conn.execute(
+                "INSERT INTO price_history VALUES (?, ?, ?, ?, ?)",
+                (album_id, time.time(), offer["lowest"], min(estimates, default=None),
+                 discogs.currency))
             conn.commit()
             done += 1
     return done

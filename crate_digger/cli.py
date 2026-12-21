@@ -6,12 +6,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import db, demo, discovery, enrich, ingest, library, matching, ranking, synth
+from . import budget, db, demo, library, matching, pipeline, ranking, synth
 from .config import load_config
-from .sources.discogs import Discogs
-from .sources.http import Http, SourceError
-from .sources.listenbrainz import ListenBrainz
-from .sources.musicbrainz import MusicBrainz
+from .sources.http import SourceError
 
 DEMO_DB = "data/demo/crate.db"
 
@@ -55,7 +52,12 @@ def _parser() -> argparse.ArgumentParser:
     cmd.add_argument("--kind", choices=["history", "discovery"])
     cmd.add_argument("--owned", choices=["no", "only", "all"], default="no")
     cmd.add_argument("--limit", type=int, default=20)
+    cmd.add_argument("--basis", choices=ranking.BASES, default="lowest",
+                     help="compare by lowest listing or VG+ estimate")
     cmd.add_argument("--why", action="store_true", help="include the explanation")
+    cmd = add("budget", "best set of albums for an amount of money")
+    cmd.add_argument("amount", type=float)
+    cmd.add_argument("--basis", choices=ranking.BASES, default="lowest")
     cmd = add("serve", "open the web app")
     cmd.add_argument("--port", type=int, default=8765)
     cmd.add_argument("--demo", action="store_true", default=argparse.SUPPRESS,
@@ -65,32 +67,13 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _update_steps(command: str, limit: int | None, conn, config) -> None:
-    """Run one or all of the steps that talk to outside services."""
-    http = Http(conn, config.user_agent)
-    mb = MusicBrainz(http)
-    everything = command == "update"
-
-    def size(default):
-        return default if everything else limit
-
     if not config.contact:
         _say("Tip: set `contact` in config.toml. MusicBrainz asks every client to identify itself.")
-    if command == "match" or everything:
-        totals = matching.match_with_musicbrainz(conn, mb, size(300), _say)
-        _say("Matched {matched}, needs review {review}, ignored {ignored}".format(**totals))
-    if command in ("match", "enrich") or everything:
-        _say(f"Added details for {enrich.enrich(conn, mb, size(150) if command != 'match' else 40, _say)} albums")
-    if command == "discover" or everything:
-        _say(f"Found {discovery.discover(conn, mb, ListenBrainz(http), size(20), _say)} new candidates")
-        _say(f"Added details for {enrich.enrich(conn, mb, 100, _say)} albums")
-    if command == "prices" or everything:
-        if config.discogs_token:
-            discogs = Discogs(http, config.discogs_token, config.currency)
-            _say(f"Priced {enrich.update_prices(conn, discogs, size(75), _say)} albums")
-        elif command == "prices":
-            raise SourceError("Set discogs_token in config.toml to fetch prices")
-        else:
-            _say("No Discogs token: skipping prices.")
+    if command == "update":
+        pipeline.run(conn, config, pipeline.STEPS, _say)
+    else:
+        steps = ["match", "enrich"] if command == "match" else [command]
+        pipeline.run(conn, config, steps, _say, limit)
 
 
 def _print_picks(picks: list[dict], why: bool) -> None:
@@ -100,7 +83,7 @@ def _print_picks(picks: list[dict], why: bool) -> None:
         price = "-" if pick["price"] is None else f"{pick['price']:.2f} {pick['currency']}"
         if pick["sample_price"]:
             price += " (sample)"
-        if pick["suggested"].get("vg_plus"):
+        if pick["basis"] == "lowest" and pick["suggested"].get("vg_plus"):
             price += f"  (VG+ about {pick['suggested']['vg_plus']:.2f})"
         year = f" ({pick['year']})" if pick["year"] else ""
         new = " [new to you]" if pick["kind"] == "discovery" else ""
@@ -128,31 +111,29 @@ def main(argv: list[str] | None = None) -> int:
             count = demo.build(conn, Path(db_path).parent / "history")
             print(f"Sample library ready with {count} picks. Run: python3 -m crate_digger serve --demo")
         elif args.command == "import" or (args.command == "update" and args.folder):
-            stats = ingest.ingest_folder(conn, args.folder)
-            matching.match_locally(conn)
-            print(", ".join(f"{name.replace('_', ' ')}: {count}" for name, count in stats.items()))
+            print(pipeline.import_history(conn, args.folder))
         if args.command in ("match", "discover", "enrich", "prices", "update"):
             _update_steps(args.command, getattr(args, "limit", None), conn, config)
         if args.command == "collection":
             print(f"Marked {library.import_discogs_csv(conn, args.csv)} records as owned")
-        if args.command in ("import", "match", "discover", "enrich", "prices", "update"):
-            ranking.rebuild(conn)
         if args.command == "review":
             for item in matching.review_list(conn):
                 print(f"{item['plays']:4} plays  {item['artist']}: {item['album']}")
         if args.command == "recommend":
             _print_picks(ranking.recommendations(
                 conn, sort=args.sort, max_price=args.max_price, genre=args.genre,
-                decade=args.decade, pressing=args.pressing, owned=args.owned, kind=args.kind, limit=args.limit,
+                decade=args.decade, pressing=args.pressing, owned=args.owned, kind=args.kind, limit=args.limit, basis=args.basis,
             ), args.why)
+        if args.command == "budget":
+            result = budget.best_set(conn, args.amount, args.basis)
+            _print_picks(result["albums"], why=False)
+            print(f"Total {result['total']:.2f}, {result['left']:.2f} left. Shipping not included.")
         if args.command == "serve":
             conn.close()
             from .web.server import serve
-            serve(db_path, config, args.port, open_browser=not args.no_browser)
+            serve(db_path, config, args.port, open_browser=not args.no_browser, demo=use_demo)
     except (SourceError, OSError, ValueError) as error:
         _say(f"Error: {error}")
-        if args.command == "update":
-            ranking.rebuild(conn)  # keep what was fetched before the failure
         return 1
     except KeyboardInterrupt:
         _say("Stopped. Progress so far is saved.")

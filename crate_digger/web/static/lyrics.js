@@ -46,6 +46,41 @@
     return new Blob([view], { type: "audio/wav" });
   }
 
+  const logged = new Set();
+
+  async function loadSpins() {
+    const spins = await api("/api/spins");
+    $("history").hidden = !spins.length;
+    $("spins").replaceChildren(...spins.map(s => el("li", { textContent:
+      `${s.artist}: ${s.title} · ${s.plays} play${s.plays === 1 ? "" : "s"}, last ` +
+      new Date(s.last_played * 1000).toLocaleDateString() })));
+  }
+
+  async function logSpin(albumId) {
+    if (!albumId || logged.has(albumId)) return;
+    logged.add(albumId);
+    try {
+      await api("/api/spin", { album_id: Number(albumId) });
+      loadSpins();
+    } catch (error) {
+      logged.delete(albumId);
+      status(error.message);
+    }
+  }
+
+  // The selected record, or else a known album that the match names.
+  function recordFor(artist, album) {
+    if ($("record").value) return $("record").selectedOptions[0];
+    return [...$("record").options].find(o => o.value && album &&
+      loose(o.dataset.artist) === loose(artist) && loose(o.dataset.title) === loose(album));
+  }
+
+  function showArt(option) {
+    const mbid = option?.dataset.mbid;
+    $("art").hidden = !mbid;
+    if (mbid) $("art").src = `/api/cover/${encodeURIComponent(mbid)}`;
+  }
+
   async function show(title, artist, album, startedAt, speed, duration) {
     const id = ++requestId;
     const same = song && loose(song.title) === loose(title) && loose(song.artist) === loose(artist);
@@ -81,6 +116,7 @@
     const record = $("record").selectedOptions[0];
     [...$("tracks").children].forEach((li, i) => li.firstChild.classList.toggle("active", i === index));
     show(track.title, record.dataset.artist, record.dataset.title, startedAt, 0, track.seconds);
+    logSpin(record.value);
   }
 
   async function identify() {
@@ -103,6 +139,12 @@
         if (index >= 0) {
           trackIndex = index;
           [...$("tracks").children].forEach((li, i) => li.firstChild.classList.toggle("active", i === index));
+        }
+        const record = recordFor(match.artist, match.album);
+        // Only count the selected record if the music is actually on it.
+        if (record && (index >= 0 || !$("record").value)) {
+          showArt(record);
+          logSpin(record.value);
         }
         show(match.title, match.artist, match.album, startedRecording - match.offset,
              match.speed, index >= 0 ? tracklist[index].seconds : null);
@@ -233,6 +275,7 @@
     tracklist = [];
     $("tracks").replaceChildren();
     const id = $("record").value;
+    showArt(id ? $("record").selectedOptions[0] : null);
     if (!id) return;
     try {
       tracklist = await api(`/api/tracklist?album_id=${encodeURIComponent(id)}`);
@@ -243,10 +286,15 @@
       el("button", { textContent: `${i + 1}. ${track.title}`, onclick: () => selectTrack(i, now()) }))));
   };
 
+  $("fullscreen").onclick = () => $("lyrics").requestFullscreen();
+  $("lyrics").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); };
+  $("fullscreen").addEventListener("click", event => event.stopPropagation());
+  loadSpins();
+
   api("/api/records").then(records => $("record").append(...records.map(r => {
     const option = el("option", { value: r.album_id,
       textContent: `${r.owned ? "★ " : ""}${r.artist}: ${r.title}` });
-    Object.assign(option.dataset, { artist: r.artist, title: r.title });
+    Object.assign(option.dataset, { artist: r.artist, title: r.title, mbid: r.mbid || "" });
     return option;
   })));
 })();

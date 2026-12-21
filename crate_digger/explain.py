@@ -47,6 +47,9 @@ def _discovery(signals: dict) -> list[str]:
 
 def explain(kind: str, signals: dict) -> str:
     lines = _history(signals) if kind == "history" else _discovery(signals)
+    if signals.get("artist_spins"):
+        lines.append(f"You have played records by this artist on your turntable "
+                     f"{_times(signals['artist_spins'])}.")
     if signals.get("rating") and signals.get("rating_votes", 0) >= 5:
         lines.append(f"Rated {signals['rating']:.1f} of 5 by "
                      f"{signals['rating_votes']} {signals.get('rating_source', '')} users.")

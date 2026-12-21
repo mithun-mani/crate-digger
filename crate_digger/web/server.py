@@ -12,12 +12,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import db, library, matching, ranking
-from ..covers import CoverCache, image_type
+from .. import budget, db, library, matching, ranking, turntable, wishlist
+from ..covers import CoverCache, cover_folder, image_type
 from ..enrich import save_tracklist
 from ..lyrics import lrclib, recognize
 from ..sources.http import Http, SourceError
 from ..sources.musicbrainz import MusicBrainz
+from .jobs import Job
 
 STATIC = Path(__file__).parent / "static"
 MAX_BODY = 5 * 1024 * 1024
@@ -32,13 +33,15 @@ class App:
     """Request handling, separate from the HTTP plumbing."""
 
     def __init__(self, db_path, config, recognizer_factory=recognize.ShazamRecognizer,
-                 transport=None):
+                 transport=None, demo=False):
+        self.demo = demo
+        self.job = Job(db_path, config)
         self.db_path = db_path
         self.config = config
         self.recognizer_factory = recognizer_factory
         self.transport = transport
         extra = {"transport": transport} if transport else {}
-        self.covers = CoverCache(Path(db_path).parent / "covers", config.user_agent, **extra)
+        self.covers = CoverCache(cover_folder(db_path), config.user_agent, **extra)
 
     def prefetch_covers(self) -> None:
         conn = db.connect(self.db_path)
@@ -64,7 +67,16 @@ class App:
                 pressing=query.get("pressing") or None,
                 owned=query.get("owned", "no"),
                 kind=query.get("kind") or None,
+                basis=query.get("basis", "lowest"),
             )
+        if path == "/api/wishlist":
+            return wishlist.items(conn)
+        if path == "/api/budget":
+            return budget.best_set(conn, float(query["budget"]), query.get("basis", "lowest"))
+        if path == "/api/spins":
+            return turntable.recent_spins(conn)
+        if path == "/api/job":
+            return {**self.job.status(), "demo": self.demo}
         if path == "/api/options":
             return ranking.filter_options(conn)
         if path == "/api/review":
@@ -72,7 +84,7 @@ class App:
         if path == "/api/records":
             return [dict(row) for row in conn.execute(
                 """
-                SELECT a.id AS album_id, a.artist, a.title, EXISTS (
+                SELECT a.id AS album_id, a.artist, a.title, a.mbid, EXISTS (
                     SELECT 1 FROM marks k WHERE k.artist_key = a.artist_key
                     AND k.title_key = a.title_key AND k.mark = 'owned') AS owned
                 FROM albums a
@@ -108,6 +120,26 @@ class App:
         if path == "/api/identify":
             return {"match": self.recognizer_factory().identify(body)}
         data = json.loads(body or b"{}")
+        if not isinstance(data, dict):
+            raise ValueError("Expected an object")
+        if path == "/api/wishlist":
+            if data.get("remove"):
+                wishlist.remove(conn, int(data["album_id"]))
+            else:
+                target = data.get("target")
+                wishlist.save(conn, int(data["album_id"]),
+                              None if target in (None, "") else float(target))
+            return {"ok": True}
+        if path == "/api/spin":
+            logged = turntable.log_spin(conn, int(data["album_id"]))
+            if logged:
+                ranking.rebuild(conn)
+            return {"logged": logged}
+        if path == "/api/update":
+            if self.demo:
+                raise ValueError("Updates are off in the sample library. Run: crate serve")
+            self.job.start(list(data.get("steps") or []), (data.get("folder") or "").strip() or None)
+            return {"ok": True}
         if path == "/api/mark":
             library.set_mark(conn, int(data["album_id"]), data["mark"], bool(data.get("on", True)))
             return {"ok": True}
@@ -201,8 +233,9 @@ def make_handler(app: App):
     return Handler
 
 
-def serve(db_path, config, port: int = 8765, open_browser: bool = True) -> None:
-    app = App(db_path, config)
+def serve(db_path, config, port: int = 8765, open_browser: bool = True,
+          demo: bool = False) -> None:
+    app = App(db_path, config, demo=demo)
     server = LocalServer(("127.0.0.1", port), make_handler(app))
     threading.Thread(target=app.prefetch_covers, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"

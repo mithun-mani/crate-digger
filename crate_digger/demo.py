@@ -63,7 +63,9 @@ def _add_price(conn: sqlite3.Connection, album_id: int, year: int) -> None:
                        (["reissue", "colored"], rng.randrange(2018, 2027))):
         pressings.append({"release_id": None, "year": when, "format": "LP, Album (sample)",
                           "label": "Sample", "tags": tags,
-                          "lowest": round(rng.uniform(14, 55), 2),
+                          "lowest": (lowest := round(rng.uniform(14, 55), 2)),
+                          "suggested": {"vg_plus": round(lowest * rng.uniform(0.9, 1.7), 2),
+                                        "near_mint": round(lowest * 1.9, 2)},
                           "num_for_sale": rng.randrange(1, 60)})
     conn.execute(
         "INSERT OR REPLACE INTO prices VALUES (?, ?, 'USD', NULL, ?, ?, ?, NULL, 0, 1, ?)",

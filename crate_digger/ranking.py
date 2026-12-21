@@ -53,11 +53,19 @@ def rebuild(conn: sqlite3.Connection) -> int:
         entries = [e for e in entries if e[0] != row["album_id"]]
         entries.append((row["album_id"], "discovery", round(taste, 1), signals))
 
+    # Artists whose records get played on the turntable earn a small boost.
+    spins = dict(conn.execute(
+        "SELECT a.artist_key, COUNT(*) FROM spins s JOIN albums a ON a.id = s.album_id "
+        "GROUP BY a.artist_key").fetchall())
     conn.execute("DELETE FROM recommendations")
     this_year = date.today().year
     for album_id, kind, taste, signals in entries:
         album, price = albums[album_id], prices.get(album_id)
         rating, votes, source = _rating(album, price)
+        played_records = spins.get(album["artist_key"], 0)
+        if played_records:
+            taste = round(min(100.0, taste + min(played_records, 5)), 1)
+            signals["artist_spins"] = played_records
         signals |= {"rating": rating, "rating_votes": votes, "rating_source": source}
         # Ratings with few votes are pulled toward an average of 3.5.
         acclaim = ((rating or 3.5) * votes + 3.5 * 10) / (votes + 10) / 5
@@ -76,16 +84,24 @@ def rebuild(conn: sqlite3.Connection) -> int:
 
 
 SORTS = ("best", "taste", "value", "price")
+BASES = ("lowest", "vg_plus")
 
 
 def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
                     max_price: float | None = None, genre: str | None = None,
                     decade: int | None = None, pressing: str | None = None,
                     owned: str = "no", kind: str | None = None,
-                    limit: int | None = None) -> list[dict]:
-    """Filtered, sorted picks. `owned` is "no", "only" or "all"."""
+                    limit: int | None = None, basis: str = "lowest") -> list[dict]:
+    """Filtered, sorted picks. `owned` is "no", "only" or "all".
+
+    `basis` chooses which price is shown, filtered and sorted on: the lowest
+    listing in any condition, or the estimate for a VG+ copy.
+    """
     if sort not in SORTS:
         raise ValueError(f"sort must be one of {', '.join(SORTS)}")
+    if basis not in BASES:
+        raise ValueError(f"basis must be one of {', '.join(BASES)}")
+    wished = {row[0] for row in conn.execute("SELECT album_id FROM wishlist")}
     marks: dict[tuple[str, str], set[str]] = {}
     for row in conn.execute("SELECT * FROM marks"):
         marks.setdefault((row["artist_key"], row["title_key"]), set()).add(row["mark"])
@@ -114,16 +130,25 @@ def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
             continue
         price, release_id = row["lowest"], row["release_id"]
         pressings = json.loads(row["pressings"] or "[]")
-        if pressing:
-            matching = [p for p in pressings if pressing in p["tags"]]
-            if not matching:
-                continue
-            cheapest = min((p for p in matching if p["lowest"] is not None),
+        usable = [p for p in pressings if not pressing or pressing in p["tags"]]
+        if pressing and not usable:
+            continue
+        if basis == "vg_plus":
+            estimated = [p for p in usable if (p.get("suggested") or {}).get("vg_plus")]
+            cheapest = min(estimated, key=lambda p: p["suggested"]["vg_plus"], default=None)
+            price = cheapest["suggested"]["vg_plus"] if cheapest else None
+        elif pressing:
+            cheapest = min((p for p in usable if p["lowest"] is not None),
                            key=lambda p: p["lowest"], default=None)
             price = cheapest["lowest"] if cheapest else None
-            release_id = (cheapest or matching[0])["release_id"]
-        suggested = next((p.get("suggested") or {} for p in pressings
-                          if release_id and p["release_id"] == release_id), {})
+        else:
+            cheapest = next((p for p in pressings
+                             if release_id and p["release_id"] == release_id), None)
+        if cheapest:
+            release_id = cheapest["release_id"]
+        elif pressing:
+            release_id = usable[0]["release_id"]
+        suggested = (cheapest or {}).get("suggested") or {}
         if max_price is not None and (price is None or price > max_price):
             continue
         items.append({
@@ -133,7 +158,8 @@ def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
             "value": round(row["taste"] * affordability(price), 1) if price is not None else None,
             "currency": row["currency"], "release_id": release_id,
             "num_for_sale": row["num_for_sale"], "pressings": pressings,
-            "suggested": suggested, "sample_price": bool(row["is_sample"]), "priced_at": row["fetched_at"],
+            "suggested": suggested, "basis": basis, "wished": row["album_id"] in wished,
+            "sample_price": bool(row["is_sample"]), "priced_at": row["fetched_at"],
             "owned": is_owned, "explanation": row["explanation"],
         })
 
