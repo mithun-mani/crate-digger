@@ -11,6 +11,7 @@
     <h1>crate-digger</h1>
     <nav>
       <button data-view="picks" class="active">Picks</button>
+      <button data-view="bin">Bargain bin</button>
       <button data-view="wishlist">Wishlist <span id="wish-count"></span></button>
       <button data-view="budget">Budget</button>
       <button data-view="update">Update</button>
@@ -44,6 +45,8 @@
           <option value="">All</option>
           <option value="history">From your listening</option>
           <option value="discovery">New to you</option>
+          <option value="barely">Barely played</option>
+          <option value="explore">New or barely played</option>
         </select>
       </label>
       <label>Owned
@@ -56,6 +59,35 @@
     </form>
     <p id="summary"></p>
     <ol id="list"></ol>
+  </main>
+
+  <main id="bin" hidden>
+    <form id="bin-form" class="controls">
+      <label>Under <select name="max_price">
+        <option value="5">5</option>
+        <option value="10" selected>10</option>
+        <option value="15">15</option>
+        <option value="20">20</option>
+      </select></label>
+      <label>Compare prices by
+        <select name="basis">
+          <option value="lowest">Lowest listing</option>
+          <option value="vg_plus">VG+ estimate</option>
+        </select>
+      </label>
+      <label>Show <select name="kind">
+        <option value="">Everything</option>
+        <option value="explore">Only what I have not played much</option>
+      </select></label>
+      <label>Sort <select name="sort">
+        <option value="taste">Taste fit</option>
+        <option value="price">Lowest price</option>
+      </select></label>
+      <button type="button" id="hunt">Hunt for more bargains</button>
+    </form>
+    <p class="meta">Cheap listings are often worn, and shipping can cost more than the record. Buying several from one seller helps.</p>
+    <p id="bin-summary"></p>
+    <ul id="bin-list" class="cards"></ul>
   </main>
 
   <main id="wishlist" hidden>

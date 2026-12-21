@@ -38,6 +38,25 @@ class ConditionTests(unittest.TestCase):
         self.assertEqual(titles(basis="vg_plus", max_price=30), ["Fair"])
 
 
+class BarelyPlayedTests(unittest.TestCase):
+    def test_filters_albums_hardly_heard(self):
+        history = History()
+        for _ in range(3):
+            history.album("Loved", "A")
+        history.play("Song 1", "Dabbled", "B")
+        conn = history.match()
+        ranking.rebuild(conn)
+
+        def titles(kind):
+            return [p["title"] for p in ranking.recommendations(conn, kind=kind)]
+
+        self.assertEqual(titles("barely"), ["Dabbled"])
+        self.assertEqual(titles("explore"), ["Dabbled"])
+        self.assertEqual(sorted(titles("history")), ["Dabbled", "Loved"])
+        with self.assertRaises(ValueError):
+            titles("nonsense")
+
+
 class BudgetTests(unittest.TestCase):
     def test_best_fit_stays_within_budget(self):
         _, conn = priced_history(("Big", "A", 60, None), ("One", "B", 30, None),

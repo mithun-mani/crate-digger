@@ -11,7 +11,8 @@ from .sources.listenbrainz import ListenBrainz
 from .sources.musicbrainz import MusicBrainz
 
 # How far each step goes when run as part of a full update.
-DEFAULT_LIMITS = {"match": 300, "enrich": 150, "discover": 20, "prices": 75, "wishlist": 1000}
+DEFAULT_LIMITS = {"match": 300, "enrich": 150, "discover": 20, "prices": 75, "wishlist": 1000,
+                  "hunt": 100}
 STEPS = ("match", "enrich", "discover", "prices")
 
 
@@ -44,7 +45,7 @@ def run(conn: sqlite3.Connection, config, steps, progress=lambda message: None,
                 found = discovery.discover(conn, mb, ListenBrainz(http), size(step), progress)
                 progress(f"Found {found} new candidates")
                 progress(f"Added details for {enrich.enrich(conn, mb, 100, progress)} albums")
-            elif step in ("prices", "wishlist"):
+            elif step in ("prices", "wishlist", "hunt"):
                 if not config.discogs_token:
                     if list(steps) == [step]:
                         raise SourceError("Set discogs_token in config.toml to fetch prices")
@@ -53,6 +54,9 @@ def run(conn: sqlite3.Connection, config, steps, progress=lambda message: None,
                 only = None
                 if step == "wishlist":
                     only = [row[0] for row in conn.execute("SELECT album_id FROM wishlist")]
+                if step == "hunt":  # price what has not been listened to much
+                    only = [pick["album_id"] for pick in ranking.recommendations(
+                        conn, sort="taste", kind="explore") if pick["price"] is None]
                 discogs = Discogs(http, config.discogs_token, config.currency)
                 done = enrich.update_prices(conn, discogs, size(step), progress, only=only)
                 progress(f"Priced {done} albums")

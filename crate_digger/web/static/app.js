@@ -34,6 +34,7 @@ function markButton(pick, mark, label, on) {
   button.onclick = async () => {
     await api("/api/mark", { album_id: pick.album_id, mark, on });
     loadPicks();
+    loadBin();
   };
   return button;
 }
@@ -73,6 +74,7 @@ function card(pick) {
     el("div", { className: "body" },
       el("h3", { textContent: `${pick.artist}: ${pick.title}` },
         pick.kind === "discovery" && el("span", { className: "badge", textContent: "new to you" }),
+        pick.barely && el("span", { className: "badge", textContent: "barely played" }),
         pick.owned && el("span", { className: "badge", textContent: "owned" })),
       el("div", { className: "meta", textContent: meta }),
       el("p", { textContent: pick.explanation }),
@@ -98,6 +100,19 @@ async function loadPicks() {
   document.getElementById("summary").textContent =
     picks.length ? `${picks.length} albums` : "Nothing matches. Relax a filter or import a history.";
 }
+
+const binForm = document.getElementById("bin-form");
+
+async function loadBin() {
+  const query = new URLSearchParams(new FormData(binForm));
+  const picks = await api(`/api/recommendations?${query}`);
+  document.getElementById("bin-list").replaceChildren(...picks.map(card));
+  document.getElementById("bin-summary").textContent = picks.length
+    ? `${picks.length} albums`
+    : "The bin is empty. Raise the limit, or hunt for more bargains.";
+}
+binForm.oninput = loadBin;
+binForm.onsubmit = event => event.preventDefault();
 
 async function loadOptions() {
   const options = await api("/api/options");
@@ -214,12 +229,12 @@ async function watchJob() {
     state.textContent = job.demo ? "Updates are off in the sample library."
       : job.running ? "Working..." : job.error ? `Stopped: ${job.error}` : "";
     document.getElementById("job-log").textContent = job.messages.join("\n");
-    document.querySelectorAll("#update button, #check-wishlist")
+    document.querySelectorAll("#update button, #check-wishlist, #hunt")
       .forEach(b => { b.disabled = job.running || job.demo; });
     if (job.running) await new Promise(resolve => setTimeout(resolve, 2000));
   } while (job.running);
   polling = false;
-  if (job.messages.length) { loadPicks(); loadWishlist(); loadReview(); }
+  if (job.messages.length) { loadBin(); loadPicks(); loadWishlist(); loadReview(); }
 }
 
 async function startUpdate(steps, folder) {
@@ -244,6 +259,11 @@ document.getElementById("check-wishlist").onclick = () => {
   startUpdate(["wishlist"]);
 };
 
+document.getElementById("hunt").onclick = () => {
+  document.querySelector("[data-view=update]").click();
+  startUpdate(["discover", "hunt"]);
+};
+
 document.querySelectorAll("nav button").forEach(button => {
   button.onclick = () => {
     document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === button));
@@ -255,4 +275,5 @@ filters.oninput = loadPicks;
 loadOptions().then(loadPicks);
 loadReview();
 loadWishlist();
+loadBin();
 watchJob();

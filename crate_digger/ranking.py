@@ -10,6 +10,23 @@ from .explain import explain
 from .scoring import album_stats, is_likely_single
 
 PRICE_SCALE = 30.0  # price at which an album counts as half as affordable
+# An album is "barely played" below either of these.
+BARELY_PLAYS = 10
+BARELY_TRACKS = 3
+KINDS = ("history", "discovery", "barely", "explore")
+
+
+def is_barely_played(signals: dict) -> bool:
+    return signals["plays"] < BARELY_PLAYS or signals["tracks_heard"] < BARELY_TRACKS
+
+
+def _kind_matches(wanted: str, kind: str, signals: dict) -> bool:
+    barely = kind == "history" and is_barely_played(signals)
+    if wanted == "barely":
+        return barely
+    if wanted == "explore":  # anything the owner does not really know yet
+        return barely or kind == "discovery"
+    return kind == wanted
 
 
 def affordability(price: float | None) -> float:
@@ -99,6 +116,8 @@ def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
     """
     if sort not in SORTS:
         raise ValueError(f"sort must be one of {', '.join(SORTS)}")
+    if kind and kind not in KINDS:
+        raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     if basis not in BASES:
         raise ValueError(f"basis must be one of {', '.join(BASES)}")
     wished = {row[0] for row in conn.execute("SELECT album_id FROM wishlist")}
@@ -126,7 +145,8 @@ def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
             continue
         if decade is not None and (row["year"] is None or row["year"] // 10 * 10 != decade):
             continue
-        if kind and row["kind"] != kind:
+        signals = json.loads(row["signals"])
+        if kind and not _kind_matches(kind, row["kind"], signals):
             continue
         price, release_id = row["lowest"], row["release_id"]
         pressings = json.loads(row["pressings"] or "[]")
@@ -160,6 +180,7 @@ def recommendations(conn: sqlite3.Connection, *, sort: str = "best",
             "num_for_sale": row["num_for_sale"], "pressings": pressings,
             "suggested": suggested, "basis": basis, "wished": row["album_id"] in wished,
             "sample_price": bool(row["is_sample"]), "priced_at": row["fetched_at"],
+            "barely": row["kind"] == "history" and is_barely_played(signals),
             "owned": is_owned, "explanation": row["explanation"],
         })
 

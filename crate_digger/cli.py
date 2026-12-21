@@ -49,7 +49,7 @@ def _parser() -> argparse.ArgumentParser:
     cmd.add_argument("--genre")
     cmd.add_argument("--decade", type=int)
     cmd.add_argument("--pressing", choices=["original", "reissue", "colored", "180g"])
-    cmd.add_argument("--kind", choices=["history", "discovery"])
+    cmd.add_argument("--kind", choices=ranking.KINDS)
     cmd.add_argument("--owned", choices=["no", "only", "all"], default="no")
     cmd.add_argument("--limit", type=int, default=20)
     cmd.add_argument("--basis", choices=ranking.BASES, default="lowest",
