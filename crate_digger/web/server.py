@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .. import db, library, matching, ranking
+from ..covers import CoverCache, image_type
 from ..enrich import save_tracklist
 from ..lyrics import lrclib, recognize
 from ..sources.http import Http, SourceError
@@ -36,6 +37,17 @@ class App:
         self.config = config
         self.recognizer_factory = recognizer_factory
         self.transport = transport
+        extra = {"transport": transport} if transport else {}
+        self.covers = CoverCache(Path(db_path).parent / "covers", config.user_agent, **extra)
+
+    def prefetch_covers(self) -> None:
+        conn = db.connect(self.db_path)
+        try:
+            mbids = [pick["mbid"] for pick in ranking.recommendations(conn, owned="all")
+                     if pick["mbid"]]
+        finally:
+            conn.close()
+        self.covers.prefetch(mbids)
 
     def _http(self, conn):
         extra = {"transport": self.transport} if self.transport else {}
@@ -121,12 +133,13 @@ def make_handler(app: App):
         def log_message(self, *args):
             pass
 
-        def _send(self, status: int, content: bytes, content_type: str):
+        def _send(self, status: int, content: bytes, content_type: str,
+                  cache: str = "no-store"):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(content)))
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
             self.end_headers()
             self.wfile.write(content)
 
@@ -159,6 +172,11 @@ def make_handler(app: App):
             if not self._local():
                 return self._json(403, {"error": "Forbidden"})
             url = urlsplit(self.path)
+            if url.path.startswith("/api/cover/"):
+                image = app.covers.get(url.path.removeprefix("/api/cover/"))
+                if image is None:
+                    return self._json(404, {"error": "No cover"})
+                return self._send(200, image, image_type(image), "private, max-age=2592000")
             if url.path.startswith("/api/"):
                 query = {k: v[0] for k, v in parse_qs(url.query).items()}
                 return self._api(lambda conn: app.get(conn, url.path, query))
@@ -184,7 +202,9 @@ def make_handler(app: App):
 
 
 def serve(db_path, config, port: int = 8765, open_browser: bool = True) -> None:
-    server = LocalServer(("127.0.0.1", port), make_handler(App(db_path, config)))
+    app = App(db_path, config)
+    server = LocalServer(("127.0.0.1", port), make_handler(app))
+    threading.Thread(target=app.prefetch_covers, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
     print(f"crate-digger is at {url} (Ctrl+C to stop)")
     if open_browser:

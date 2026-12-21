@@ -86,8 +86,8 @@ for sale), picks also show its estimated Near Mint and VG+ prices.
 - Username, IP address and user agent are never read into the database.
 - `data/`, databases, exports and `config.toml` are git-ignored.
 - What leaves your computer: artist, album and track names go to MusicBrainz,
-  Discogs, ListenBrainz and LRCLIB; your browser loads covers from the Cover Art
-  Archive; while listening, short audio clips are fingerprinted and sent to
+  Discogs, ListenBrainz and LRCLIB; covers are downloaded once from the Cover Art
+  Archive and kept in `data/`; while listening, short audio clips are fingerprinted and sent to
   Shazam.
 - The web app only accepts connections from this computer.
 

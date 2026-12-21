@@ -24,7 +24,7 @@ const filters = document.getElementById("filters");
 function cover(pick) {
   if (!pick.mbid) return el("div", { className: "cover" });
   const img = el("img", { className: "cover", alt: "", loading: "lazy",
-    src: `https://coverartarchive.org/release-group/${encodeURIComponent(pick.mbid)}/front-250` });
+    src: `/api/cover/${encodeURIComponent(pick.mbid)}` });
   img.onerror = () => img.replaceWith(el("div", { className: "cover" }));
   return img;
 }
