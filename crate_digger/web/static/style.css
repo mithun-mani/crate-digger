@@ -54,7 +54,7 @@ a { color: var(--accent); }
   .side { width: 100%; text-align: left; }
 }
 .controls { margin: 12px 0; }
-#store-albums, #store-artists { list-style: none; padding: 0; }
+#store-albums, #store-artists, #classics ul { list-style: none; padding: 0; }
 #store-artists { columns: 3 180px; }
 .tick { flex-direction: row; gap: 8px; align-items: baseline; font-size: 15px;
         color: var(--text); break-inside: avoid; padding: 2px 0; }

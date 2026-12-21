@@ -132,6 +132,15 @@ async function loadStore() {
       el("li", { textContent: "No albums match. Choose a higher price or include more." }));
   }
   document.getElementById("store-artists").replaceChildren(...list.artists.map(row));
+
+  const classics = document.getElementById("classics");
+  classics.hidden = storeForm.elements.classics.value === "no";
+  if (classics.hidden) return;
+  const found = await api("/api/classics");
+  for (const [id, group] of [["classics-for-you", found.for_you], ["classics-staples", found.staples]]) {
+    document.getElementById(id).replaceChildren(...group.map(c =>
+      row(`${c.artist}: ${c.title} (${c.year})  ·  ${c.note}`)));
+  }
 }
 storeForm.oninput = loadStore;
 storeForm.onsubmit = event => event.preventDefault();

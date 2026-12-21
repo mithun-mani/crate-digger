@@ -61,6 +61,8 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
   heard. "New to you" covers albums you have not played.
 - **Store list:** albums to hunt and artists to flip through, A to Z, to print or
   save as a PDF for your phone before visiting a record shop.
+  It can include **dollar bin classics**: a hand-picked list of widely pressed
+  older albums, ordered by your genres, plus popular staples.
 - **Wishlist:** set a target price. Each price check is kept, so you can see the
   trend. Prices are only checked when you ask.
 - **Budget:** the set of albums that fits an amount with the most taste fit.
