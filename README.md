@@ -60,7 +60,8 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 - **Budget:** the set of albums that fits an amount with the most taste fit.
 - **Update:** import a history folder and refresh data without the terminal.
 - **Turntable:** full screen lyrics, and a log of records played. A logged record
-  is marked as owned and gives its artist a small boost in your picks.
+  gives its artist a small boost in your picks. It is not marked as owned: keep
+  your collection in Discogs and load its CSV export with `collection`.
 
 ## Live lyrics
 

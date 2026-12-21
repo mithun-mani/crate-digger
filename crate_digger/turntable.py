@@ -1,20 +1,22 @@
-"""A log of records played, which feeds back into the picks."""
+"""A log of records played, which feeds back into the picks.
+
+Playing a record does not mark it as owned. Ownership comes from Discogs.
+"""
 
 from __future__ import annotations
 
 import sqlite3
 import time
 
-from .library import set_mark
-
 # Both sides of a record, and pauses between them, count as one play.
 SAME_PLAY_SECONDS = 2 * 3600
 
 
 def log_spin(conn: sqlite3.Connection, album_id: int, now: float | None = None) -> bool:
-    """Record a play and mark the record as owned. False if already logged."""
+    """Record a play. False if it was already logged."""
     now = time.time() if now is None else now
-    set_mark(conn, album_id, "owned")  # also checks that the album exists
+    if not conn.execute("SELECT 1 FROM albums WHERE id = ?", (album_id,)).fetchone():
+        raise ValueError("No such album")
     recent = conn.execute(
         "SELECT 1 FROM spins WHERE album_id = ? AND played_at > ?",
         (album_id, now - SAME_PLAY_SECONDS)).fetchone()

@@ -67,7 +67,7 @@ class WishlistTests(unittest.TestCase):
 
 
 class TurntableTests(unittest.TestCase):
-    def test_spin_marks_owned_and_boosts_the_artist(self):
+    def test_spin_boosts_the_artist_without_marking_owned(self):
         history, conn = priced_history(("Played", "A", 10, None), ("Other", "A", 10, None))
         before = {p["title"]: p["taste"] for p in ranking.recommendations(conn)}
         album_id = history.album_id("Played")
@@ -75,9 +75,11 @@ class TurntableTests(unittest.TestCase):
         self.assertFalse(turntable.log_spin(conn, album_id, now=2000))
         ranking.rebuild(conn)
         picks = ranking.recommendations(conn)
-        self.assertEqual([p["title"] for p in picks], ["Other"])  # played one is owned
-        self.assertEqual(picks[0]["taste"], min(100, before["Other"] + 1))
-        self.assertIn("turntable once", picks[0]["explanation"])
+        self.assertEqual(sorted(p["title"] for p in picks), ["Other", "Played"])
+        self.assertFalse(any(p["owned"] for p in picks))
+        for pick in picks:
+            self.assertEqual(pick["taste"], min(100, before[pick["title"]] + 1))
+            self.assertIn("turntable once", pick["explanation"])
 
 
 class JobTests(unittest.TestCase):
