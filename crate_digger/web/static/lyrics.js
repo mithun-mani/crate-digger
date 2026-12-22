@@ -30,7 +30,13 @@
   let requestId = 0;
 
   const now = () => performance.now() / 1000;
-  const status = text => { $("status").textContent = text; };
+  // Messages show briefly and then clear, so they never sit over the lyrics.
+  let statusTimer;
+  const status = (text, seconds = 3) => {
+    $("status").textContent = text;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { $("status").textContent = ""; }, seconds * 1000);
+  };
   const position = () => (now() - song.startedAt) * (1 + song.speed) + lead;
   const loose = text => text.toLowerCase().replace(/\(.*?\)|\[.*?\]| - .*$/g, "").replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -195,7 +201,6 @@
   }
 
   function matched(match) {
-    status(`Matched ${match.title}. Checking again in ${RECHECK_SECONDS}s.`);
     const index = tracklist.findIndex(t => loose(t.title) === loose(match.title));
     if (index >= 0) {
       trackIndex = index;
