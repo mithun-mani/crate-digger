@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crate-digger"
+version = "0.1.0"
+description = "Local vinyl recommendations from your Spotify streaming history"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Unofficial Shazam client, only needed to identify records for live lyrics.
+lyrics = ["shazamio>=0.9"]
+
+[project.scripts]
+crate = "crate_digger.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["crate_digger*"]
+
+[tool.setuptools.package-data]
+crate_digger = ["web/static/*"]
