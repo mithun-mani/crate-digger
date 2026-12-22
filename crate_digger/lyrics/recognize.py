@@ -14,6 +14,15 @@ class RecognizerUnavailable(Exception):
     pass
 
 
+def preload() -> None:
+    """Import the library ahead of time. Opens no connection."""
+    use_system_certificates()
+    try:
+        import shazamio  # noqa: F401
+    except ImportError as error:
+        raise RecognizerUnavailable("shazamio is not installed") from error
+
+
 class ShazamRecognizer:
     """Uses shazamio, an unofficial client for Shazam. Free, but may break."""
 

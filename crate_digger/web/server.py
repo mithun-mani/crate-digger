@@ -52,7 +52,7 @@ class App:
         if self.recognizer_factory is not recognize.ShazamRecognizer:
             return
         try:
-            self.recognizer_factory()
+            recognize.preload()
         except recognize.RecognizerUnavailable:
             pass
 
@@ -230,6 +230,8 @@ def make_handler(app: App):
             conn = db.connect(app.db_path)
             try:
                 self._json(200, call(conn))
+            except (BrokenPipeError, ConnectionResetError):
+                pass   # the page stopped waiting, for example on a reload
             except NotFound:
                 self._json(404, {"error": "Not found"})
             except (KeyError, ValueError) as error:
