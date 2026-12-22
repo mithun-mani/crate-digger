@@ -73,8 +73,7 @@
     logged.add(albumId);
     try {
       await api("/api/spin", { album_id: Number(albumId) });
-      $("lines").prepend($("bars"));
-  loadSpins();
+      loadSpins();
     } catch (error) {
       logged.delete(albumId);
       status(error.message);
@@ -145,7 +144,7 @@
     $("lyrics").classList.add("playing");
     $("history").hidden = true;
     lineEls = [];
-    $("lines").replaceChildren($("bars"));
+    $("lines").replaceChildren();
     kick();
     try {
       const lyrics = await getLyrics(title, artist, album, duration);
@@ -157,7 +156,7 @@
         : ["No lyrics found"];
       const notes = !lyrics.lines.length;
       lineEls = text.map(t => el("p", { textContent: t, className: notes ? "note current" : "" }));
-      $("lines").replaceChildren($("bars"), ...lineEls);
+      $("lines").replaceChildren(...lineEls);
       $("lines").scrollTop = 0;
       focusLines(-1);
       prefetchNext();
@@ -250,11 +249,8 @@
       line.classList.toggle("current", i === index);
       line.style.filter = index < 0 || distance === 0 ? "none" : `blur(${Math.min(3, distance * 0.7)}px)`;
     });
-    // The visualizer sits right under the line being sung.
     const line = lineEls[index];
-    if (line) line.after($("bars")); else lines.prepend($("bars"));
-    const target = line || $("bars");
-    lines.scrollTo({ top: target.offsetTop - lines.clientHeight * 0.3, behavior: "smooth" });
+    if (line) lines.scrollTo({ top: line.offsetTop - lines.clientHeight * 0.3, behavior: "smooth" });
   }
 
   function highlight() {
