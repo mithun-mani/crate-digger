@@ -188,10 +188,12 @@
         while (audio && recorded < seconds * context.sampleRate) await wait(100);
         if (!audio) return;
         const clip = encodeWav([downsample(chunks, context.sampleRate)], SEND_RATE);
-        const { match } = await api("/api/identify", clip, true);
+        const { match, slow } = await api("/api/identify", clip, true);
         if (!audio) return;
         if (match) return matched(match);
+        if (slow) status("Shazam is slow");
       }
+      status("No match");
     } catch (error) {
       status(error.message);
     } finally {
