@@ -118,7 +118,7 @@ async function loadBin() {
     if (id !== binRequest) return;
     const picks = budget ? result.albums : result;
     document.getElementById("bin-list").replaceChildren(...picks.map(card));
-    summary.textContent = !picks.length ? "Nothing fits. Raise a limit, or hunt for more."
+    summary.textContent = !picks.length ? "Nothing fits."
       : budget ? `${picks.length} albums for ${money(result.total, picks[0].currency)}, ` +
         `${result.left.toFixed(2)} left over. Shipping not included.`
       : `${picks.length} albums`;
@@ -293,8 +293,8 @@ async function loadProfile() {
   }
   empty.hidden = items.length > 0;
   empty.textContent = query ? "Nothing matches."
-    : listening ? "No Spotify history yet. Import it on the Update tab and it will appear here."
-    : "No records yet. Use Sync my Discogs collection on the Update tab.";
+    : listening ? "No Spotify history yet."
+    : "No records yet.";
   document.getElementById("profile-grid").replaceChildren(...items.map(profileTile));
 }
 

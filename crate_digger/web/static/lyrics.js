@@ -184,12 +184,10 @@
         while (audio && recorded < seconds * context.sampleRate) await wait(100);
         if (!audio) return;
         const clip = encodeWav([downsample(chunks, context.sampleRate)], SEND_RATE);
-        const { match, slow } = await api("/api/identify", clip, true);
+        const { match } = await api("/api/identify", clip, true);
         if (!audio) return;
         if (match) return matched(match);
-        if (slow) status("Shazam is slow right now. Trying again.");
       }
-      status("No match yet. Still listening.");
     } catch (error) {
       status(error.message);
       if (error.status === 501) stopChecking();   // identification not installed
@@ -336,7 +334,6 @@
     needsCheck = true;    // identify right away
     $("listen").textContent = "Stop";
     $("lyrics").classList.add("listening");
-    status("Listening...");
     listInputs();
     draw();
   }
@@ -347,7 +344,6 @@
     audio = null;
     $("listen").textContent = "Listen";
     $("lyrics").classList.remove("listening");
-    status("Stopped.");
     requestAnimationFrame(draw);
   }
 

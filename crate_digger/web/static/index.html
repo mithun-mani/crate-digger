@@ -95,7 +95,6 @@
       </select></label>
       <button type="button" id="hunt">Hunt for more</button>
     </form>
-    <p class="meta">Cheap listings are often worn, and shipping can cost more than the record.</p>
     <p id="bin-summary"></p>
     <ul id="bin-list" class="cards"></ul>
   </main>
@@ -120,7 +119,6 @@
     <p class="meta"><span id="store-count"></span> <button type="button" id="store-clear" class="link">Clear ticks</button></p>
     <div id="store-grid"></div>
     <div id="store-names" class="chips" hidden></div>
-    <p class="meta">"~$" is what Discogs sellers ask, before shipping. "Fair" is the VG+ estimate. Shop prices vary.</p>
   </main>
 
   <main id="profile" hidden>
@@ -152,14 +150,12 @@
     <h2 class="title">Wishlist</h2>
     <div class="controls">
       <button id="check-wishlist">Check prices now</button>
-      <span class="meta">Set a target and it is marked when the lowest listing reaches it.</span>
     </div>
     <ul id="wish-list" class="cards"></ul>
   </main>
 
   <main id="update" hidden>
     <h2 class="title">Update</h2>
-    <p>Fetching runs in the background. You can keep browsing, and it is safe to run again.</p>
     <form id="import-form" class="controls">
       <label>Spotify history folder <input name="folder" placeholder="data/my_spotify_data" size="36"></label>
       <button class="primary">Import and update everything</button>
@@ -176,7 +172,6 @@
 
   <main id="review" hidden>
     <h2 class="title">Review</h2>
-    <p>These releases could not be matched to a studio album. Type the album they belong to, or ignore them.</p>
     <ul id="review-list"></ul>
   </main>
 
@@ -190,12 +185,12 @@
         </div>
         <div class="titles">
           <h2 id="now">Not playing</h2>
-          <p id="by">Choose a record and press Listen</p>
+          <p id="by"></p>
         </div>
         <canvas id="bars" width="480" height="64" aria-hidden="true"></canvas>
       </section>
       <section class="words">
-        <div id="lines"><p class="note current">Lyrics appear here, in time with the record.</p></div>
+        <div id="lines"></div>
         <section id="history" hidden>
           <h3>Recently on the turntable</h3>
           <ul id="spins"></ul>
@@ -212,7 +207,7 @@
         <button id="later" title="Lyrics appear too late">+0.25s</button>
         <button id="fullscreen" title="Full screen" aria-label="Full screen">⤢</button>
       </div>
-      <p id="status">Press Listen, then put the needle down.</p>
+      <p id="status"></p>
     </div>
   </main>
 
