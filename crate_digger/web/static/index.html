@@ -16,6 +16,7 @@
         <button data-view="bin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5 12 4h7.5v7.5L11 20z"/><circle cx="15.5" cy="8.5" r="1.2"/></svg><span class="label">Bargains</span></button>
         <button data-view="store"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span class="label">Store list</span></button>
       <p class="group">Library</p>
+        <button data-view="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span class="label">Profile</span></button>
         <button data-view="wishlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span class="label">Wishlist</span><span class="count" id="wish-count"></span></button>
         <button data-view="review"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/></svg><span class="label">Review</span><span class="count" id="review-count"></span></button>
       <p class="group">Now playing</p>
@@ -120,6 +121,31 @@
     <div id="store-grid"></div>
     <div id="store-names" class="chips" hidden></div>
     <p class="meta">"~$" is what Discogs sellers ask, before shipping. "Fair" is the VG+ estimate. Shop prices vary.</p>
+  </main>
+
+  <main id="profile" hidden>
+    <h2 class="title">Profile</h2>
+    <div id="stats" class="stats"></div>
+    <div id="tops" class="tops"></div>
+    <div class="chips tabs" id="profile-tabs">
+      <button class="chip" data-tab="collection" aria-pressed="true">Collection</button>
+      <button class="chip" data-tab="listening" aria-pressed="false">Listening history</button>
+    </div>
+    <div class="controls">
+      <input id="profile-search" type="search" placeholder="Search artist, album or genre" size="30">
+      <label id="listen-sort-label" hidden>Sort
+        <select id="listen-sort">
+          <option value="time">Most time</option><option value="plays">Most plays</option>
+          <option value="recent">Recently played</option><option value="oldest">Longest ago</option>
+          <option value="name">Name</option>
+        </select></label>
+      <label id="listen-owned-label" hidden>Show
+        <select id="listen-owned">
+          <option value="any">All</option><option value="no">Not owned</option><option value="yes">Owned</option>
+        </select></label>
+    </div>
+    <p id="profile-empty" class="meta" hidden></p>
+    <div id="profile-grid"></div>
   </main>
 
   <main id="wishlist" hidden>

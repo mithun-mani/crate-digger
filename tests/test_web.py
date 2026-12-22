@@ -68,6 +68,20 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/", headers={"Host": "evil.example"})[0], 403)
         self.assertEqual(self.request("GET", "/../server.py")[0], 404)
 
+    def test_profile(self):
+        data = self.request("GET", "/api/profile")[1]
+        self.assertIn("owned", data["summary"])
+        listened = self.request("GET", "/api/listening?sort=plays")[1]
+        self.assertTrue(listened)
+        plays = [a["plays"] for a in listened]
+        self.assertEqual(plays, sorted(plays, reverse=True))
+        first = listened[0]
+        tracks = self.request("GET", f"/api/played-tracks?album_id={first['album_id']}")[1]
+        self.assertTrue(tracks)
+        self.assertEqual(self.request("GET", "/api/listening?sort=nope")[0], 400)
+        found = self.request("GET", f"/api/listening?q={first['artist'].split()[0]}")[1]
+        self.assertIn(first["album_id"], [a["album_id"] for a in found])
+
     def test_bad_input(self):
         self.assertEqual(self.request("GET", "/api/recommendations?sort=nope")[0], 400)
 

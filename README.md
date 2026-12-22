@@ -66,6 +66,9 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 - **Export to phone:** saves that list, covers included, as one HTML file that
   works offline. AirDrop it or save it to iCloud Drive, then open it on the
   phone. Also: `python3 -m crate_digger export`.
+- **Profile:** your collection as a cover grid, plus your Spotify history: totals, top
+  artists and genres, and every album you have listened to (search, sort by time,
+  plays or recency, filter owned). Click an album to see which tracks you played.
 - **Wishlist:** set a target price. Each price check is kept, so you can see the
   trend. Prices are only checked when you ask.
 - **Update:** import a history folder and refresh data without the terminal.

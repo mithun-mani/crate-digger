@@ -219,6 +219,97 @@ async function loadWishlist() {
   document.getElementById("wish-list").replaceChildren(...items.map(wishCard));
 }
 
+// Profile: the owned collection and the listening history.
+let profileTab = "collection";
+
+function when(seconds) {
+  return seconds ? new Date(seconds * 1000).toLocaleDateString(undefined,
+    { year: "numeric", month: "short" }) : "";
+}
+
+function stat(value, label) {
+  return el("div", { className: "stat" },
+    el("div", { className: "value", textContent: String(value) }),
+    el("div", { className: "label", textContent: label }));
+}
+
+function topList(title, rows) {
+  const most = Math.max(1, ...rows.map(r => r.minutes));
+  return el("section", {}, el("h3", { textContent: title }),
+    ...rows.map(r => el("div", { className: "bar" },
+      el("span", { className: "name", textContent: r.name }),
+      el("span", { className: "track" }, el("span", { className: "fill",
+        style: `width:${Math.max(4, 100 * r.minutes / most)}%` })),
+      el("span", { className: "num", textContent: `${Math.round(r.minutes / 60)}h` }))));
+}
+
+function profileTile(item) {
+  const time = item.minutes >= 120 ? `${Math.round(item.minutes / 60)} h` : item.minutes ? `${item.minutes} min` : "";
+  const facts = [item.year, item.plays ? `${item.plays} plays` : "not played", time,
+    item.last_played ? `last ${when(item.last_played)}` : ""].filter(Boolean).join(" · ");
+  const more = el("div", { className: "pt-tracks", hidden: true });
+  const tile = el("div", { className: "pt", tabIndex: 0 },
+    el("div", { className: "pt-art" }, cover(item),
+      item.owned && el("span", { className: "badge", textContent: "owned" })),
+    el("div", { className: "pt-title", textContent: item.title }),
+    el("div", { className: "pt-sub", textContent: item.artist }),
+    el("div", { className: "pt-sub", textContent: facts }), more);
+  const toggle = async () => {
+    if (!more.hidden) { more.hidden = true; return; }
+    if (!more.childElementCount) {
+      const tracks = await api(`/api/played-tracks?album_id=${item.album_id}`);
+      more.append(...(tracks.length ? tracks.map(t => el("div", {},
+        el("span", { textContent: t.title }), el("span", { textContent: `${t.plays}x` })))
+        : [el("div", { textContent: "No plays in your history." })]));
+    }
+    more.hidden = false;
+  };
+  tile.onclick = toggle;
+  tile.onkeydown = event => { if (event.key === "Enter") toggle(); };
+  return tile;
+}
+
+async function loadProfile() {
+  const query = encodeURIComponent(document.getElementById("profile-search").value.trim());
+  const empty = document.getElementById("profile-empty");
+  const listening = profileTab === "listening";
+  document.getElementById("listen-sort-label").hidden = !listening;
+  document.getElementById("listen-owned-label").hidden = !listening;
+  const data = await api(`/api/profile?q=${listening ? "" : query}`);
+  const info = data.summary;
+  document.getElementById("stats").replaceChildren(
+    stat(info.owned, "records owned"),
+    ...(info.has_history ? [stat(info.albums_heard, "albums listened to"),
+      stat(info.hours.toLocaleString(), "hours played"),
+      stat(info.plays.toLocaleString(), "plays"),
+      stat(when(info.first_played), "history starts")] : []));
+  document.getElementById("tops").replaceChildren(...(info.has_history
+    ? [topList("Top artists", info.top_artists), topList("Top genres", info.top_genres)] : []));
+  let items = data.collection;
+  if (listening) {
+    const sort = document.getElementById("listen-sort").value;
+    const owned = document.getElementById("listen-owned").value;
+    items = await api(`/api/listening?sort=${sort}&owned=${owned}&q=${query}`);
+  }
+  empty.hidden = items.length > 0;
+  empty.textContent = query ? "Nothing matches."
+    : listening ? "No Spotify history yet. Import it on the Update tab and it will appear here."
+    : "No records yet. Use Sync my Discogs collection on the Update tab.";
+  document.getElementById("profile-grid").replaceChildren(...items.map(profileTile));
+}
+
+document.querySelectorAll("#profile-tabs button").forEach(button => {
+  button.onclick = () => {
+    profileTab = button.dataset.tab;
+    document.querySelectorAll("#profile-tabs button")
+      .forEach(b => b.setAttribute("aria-pressed", b === button));
+    loadProfile();
+  };
+});
+document.getElementById("profile-search").oninput = loadProfile;
+document.getElementById("listen-sort").onchange = loadProfile;
+document.getElementById("listen-owned").onchange = loadProfile;
+
 let polling = false;
 async function watchJob() {
   if (polling) return;
@@ -235,7 +326,7 @@ async function watchJob() {
     if (job.running) await new Promise(resolve => setTimeout(resolve, 2000));
   } while (job.running);
   polling = false;
-  if (job.messages.length) { loadBin(); loadPicks(); loadWishlist(); loadReview(); }
+  if (job.messages.length) { loadBin(); loadPicks(); loadWishlist(); loadReview(); loadProfile(); }
 }
 
 async function startUpdate(steps, folder) {
@@ -272,10 +363,14 @@ document.querySelectorAll("nav button").forEach(button => {
     button.scrollIntoView({ block: "nearest", inline: "center" });
   };
 });
+// A link like /#profile opens that view.
+const start = document.querySelector(`nav [data-view="${location.hash.slice(1)}"]`);
+if (start) start.click();
 filters.onsubmit = event => event.preventDefault();
 filters.oninput = loadPicks;
 loadOptions().then(loadPicks);
 loadReview();
 loadWishlist();
 loadBin();
+loadProfile();
 watchJob();

@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import budget, classics, db, export, library, matching, ranking, storelist, turntable, wishlist
+from .. import budget, classics, db, export, library, matching, profile, ranking, storelist, turntable, wishlist
 from ..covers import CoverCache, cover_folder, image_type
 from ..enrich import save_tracklist
 from ..lyrics import lrclib, recognize
@@ -94,6 +94,14 @@ class App:
         if path == "/api/store-list":
             return storelist.build(
                 conn, classics.load_prices(classics.price_file(self.db_path)))
+        if path == "/api/profile":
+            return {"summary": profile.summary(conn),
+                    "collection": profile.collection(conn, query.get("q", ""))}
+        if path == "/api/listening":
+            return profile.listening(conn, query.get("sort", "time"), query.get("q", ""),
+                                     query.get("owned", "any"))
+        if path == "/api/played-tracks":
+            return profile.tracks_played(conn, int(query["album_id"]))
         if path == "/api/spins":
             return turntable.recent_spins(conn)
         if path == "/api/job":
