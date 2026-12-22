@@ -14,7 +14,13 @@
   let song = null;           // { title, artist, lines, startedAt, speed }
   let tracklist = [];
   let trackIndex = -1;
-  let nudge = 0;
+  // Seconds the lyrics run ahead of the music. A little lead feels in time, because
+  // a line is timed to when it starts. Kept between songs and visits.
+  const NUDGE_KEY = "crate-lyrics-lead";
+  let nudge = Number(localStorage.getItem(NUDGE_KEY) ?? 0.3);
+  const lyricsCache = new Map();   // artist|title -> lyrics, filled ahead of time
+  let lineEls = [];
+  let advanced = false;            // moved on to the next track by the clock or a gap
   let quietSince = null;
   let needsCheck = false;
   let lastCheck = 0;
@@ -67,7 +73,8 @@
     logged.add(albumId);
     try {
       await api("/api/spin", { album_id: Number(albumId) });
-      loadSpins();
+      $("lines").prepend($("bars"));
+  loadSpins();
     } catch (error) {
       logged.delete(albumId);
       status(error.message);
@@ -100,26 +107,48 @@
     $("backdrop").classList.toggle("on", Boolean(source));
   }
 
+  function getLyrics(title, artist, album, duration) {
+    const key = `${loose(artist)}|${loose(title)}`;
+    if (!lyricsCache.has(key)) {
+      const query = new URLSearchParams({ artist, title, album: album || "" });
+      if (duration) query.set("duration", duration);
+      const request = api(`/api/lyrics?${query}`);
+      lyricsCache.set(key, request);
+      request.catch(() => lyricsCache.delete(key));
+    }
+    return lyricsCache.get(key);
+  }
+
+  // Fetch the next track's lyrics while this one plays, so they are ready at the change.
+  function prefetchNext() {
+    const next = tracklist[trackIndex + 1];
+    const record = $("record").selectedOptions[0];
+    if (next && record && record.value) {
+      getLyrics(next.title, record.dataset.artist, record.dataset.title, next.seconds).catch(() => {});
+    }
+  }
+
   async function show(title, artist, album, startedAt, speed, duration) {
     const id = ++requestId;
     const same = song && loose(song.title) === loose(title) && loose(song.artist) === loose(artist);
     if (same) {                       // only correct the drift
+      advanced = false;
       song.startedAt = startedAt;
       song.speed = speed;
       return;
     }
-    song = { title, artist, lines: [], startedAt, speed };
+    song = { title, artist, lines: [], startedAt, speed, duration };
+    if (!audio) advanced = false;
     currentLine = -1;
-    nudge = 0;
     $("now").textContent = title;
     $("by").textContent = [artist, album].filter(Boolean).join(" · ");
     $("lyrics").classList.add("playing");
     $("history").hidden = true;
-    $("lines").replaceChildren();
-    const query = new URLSearchParams({ artist, title, album: album || "" });
-    if (duration) query.set("duration", duration);
+    lineEls = [];
+    $("lines").replaceChildren($("bars"));
+    kick();
     try {
-      const lyrics = await api(`/api/lyrics?${query}`);
+      const lyrics = await getLyrics(title, artist, album, duration);
       if (id !== requestId) return;
       song.lines = lyrics.lines;
       const text = lyrics.lines.length ? lyrics.lines.map(l => l.text || "♪")
@@ -127,16 +156,18 @@
         : lyrics.plain ? ["(no timing available)", ...lyrics.plain.split("\n")]
         : ["No lyrics found"];
       const notes = !lyrics.lines.length;
-      $("lines").replaceChildren(...text.map(t => el("p", { textContent: t,
-        className: notes ? "note current" : "" })));
+      lineEls = text.map(t => el("p", { textContent: t, className: notes ? "note current" : "" }));
+      $("lines").replaceChildren($("bars"), ...lineEls);
       $("lines").scrollTop = 0;
       focusLines(-1);
+      prefetchNext();
     } catch (error) {
       status(error.message);
     }
   }
 
   function selectTrack(index, startedAt) {
+    if (index !== trackIndex + 1) advanced = false;
     trackIndex = index;
     const track = tracklist[index];
     const record = $("record").selectedOptions[0];
@@ -174,6 +205,7 @@
         } else if (match.cover) {
           showArtById(match.cover);   // not a record we know, so use the art Shazam sent
         }
+        advanced = false;
         show(match.title, match.artist, match.album, startedRecording - match.offset,
              match.speed, index >= 0 ? tracklist[index].seconds : null);
       } else {
@@ -198,9 +230,12 @@
       return;
     }
     if (quietSince !== null && now() - quietSince >= SILENCE_SECONDS) {
-      if (trackIndex >= 0 && trackIndex + 1 < tracklist.length && song) {
+      if (advanced && song) {
+        song.startedAt = now();          // already showing the next track, so start it now
+      } else if (trackIndex >= 0 && trackIndex + 1 < tracklist.length && song) {
         selectTrack(trackIndex + 1, now());
       }
+      advanced = false;
       needsCheck = true;
     }
     quietSince = null;
@@ -209,14 +244,17 @@
   // Apple Music style: the sung line is bright and centered, the rest fade and blur.
   function focusLines(index) {
     const lines = $("lines");
-    [...lines.children].forEach((line, i) => {
+    lineEls.forEach((line, i) => {
       if (line.classList.contains("note")) return;
       const distance = Math.abs(i - index);
       line.classList.toggle("current", i === index);
       line.style.filter = index < 0 || distance === 0 ? "none" : `blur(${Math.min(3, distance * 0.7)}px)`;
     });
-    const line = lines.children[index];
-    if (line) lines.scrollTo({ top: line.offsetTop - lines.clientHeight * 0.3, behavior: "smooth" });
+    // The visualizer sits right under the line being sung.
+    const line = lineEls[index];
+    if (line) line.after($("bars")); else lines.prepend($("bars"));
+    const target = line || $("bars");
+    lines.scrollTo({ top: target.offsetTop - lines.clientHeight * 0.3, behavior: "smooth" });
   }
 
   function highlight() {
@@ -259,11 +297,18 @@
     }
   }
 
+  let drawing = false;
+  const kick = () => { if (!drawing) { drawing = true; requestAnimationFrame(draw); } };
+
   function draw() {
     highlight();
     if (!audio) {
-      paintBars(null);
+      // Nothing to hear, so a quiet motion stands in while a song is shown.
+      const t = performance.now() / 1000;
+      paintBars(song ? Uint8Array.from({ length: 64 }, (_, i) =>
+        40 + 28 * Math.sin(t * 1.6 + i * 0.5) * Math.sin(t * 0.7 + i * 0.13)) : null);
       $("art").parentElement.style.transform = "";
+      if (song) requestAnimationFrame(draw); else drawing = false;
       return;
     }
     const data = new Uint8Array(audio.analyser.frequencyBinCount);
@@ -301,7 +346,7 @@
     $("listen").textContent = "Stop";
     $("lyrics").classList.add("listening");
     listInputs();
-    draw();
+    kick();
   }
 
   function stop() {
@@ -310,7 +355,7 @@
     audio = null;
     $("listen").textContent = "Listen";
     $("lyrics").classList.remove("listening");
-    requestAnimationFrame(draw);
+    kick();
   }
 
   async function listInputs() {
@@ -323,15 +368,30 @@
     $("input").value = selected;
   }
 
+  // When a track is due to end, show the next one's lyrics, so they are there at the change.
+  function followClock() {
+    if (!song || !song.duration || advanced || trackIndex < 0 || trackIndex + 1 >= tracklist.length) return;
+    if (position() - nudge < song.duration - 0.5) return;
+    advanced = true;
+    needsCheck = true;        // confirm it once the new track has started
+    selectTrack(trackIndex + 1, now() + 1);   // a gap of a second or two usually comes first
+  }
+
   setInterval(() => {
+    followClock();
     if (audio && checking && (needsCheck || now() - lastCheck > RECHECK_SECONDS)) identify();
     if (!audio) highlight();
   }, 500);
 
   $("listen").onclick = () => audio ? stop() : start().catch(e => status(`Cannot use the input: ${e.message}`));
   $("input").onchange = () => { if (audio) { stop(); start(); } };
-  $("earlier").onclick = () => { nudge -= 0.5; };
-  $("later").onclick = () => { nudge += 0.5; };
+  const retime = change => {
+    nudge = Math.round((nudge + change) * 100) / 100;
+    localStorage.setItem(NUDGE_KEY, nudge);
+    status(`${nudge >= 0 ? "+" : ""}${nudge.toFixed(2)}s`);
+  };
+  $("earlier").onclick = () => retime(-0.25);
+  $("later").onclick = () => retime(0.25);
 
   // Clicking a track starts its lyrics by hand, with or without listening.
   $("record").onchange = async () => {
