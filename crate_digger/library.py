@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .db import upsert_album
 from .normalize import key
+from .sources.http import SourceError
 
 MARKS = ("owned", "hidden")
 
@@ -58,3 +59,26 @@ def import_discogs_csv(conn: sqlite3.Connection, path: str | Path) -> int:
             raise ValueError("Expected a Discogs collection export with Artist and Title columns")
         rows = list(reader)
     return mark_discogs_owned(conn, [(row["Artist"], row["Title"]) for row in rows])
+
+
+def find_cover_ids(conn: sqlite3.Connection, musicbrainz, progress=print) -> int:
+    """Look up the MusicBrainz id of owned albums, which is what cover art is found by."""
+    todo = conn.execute(
+        """SELECT a.id, a.artist, a.title FROM albums a
+           WHERE a.mbid IS NULL AND EXISTS (SELECT 1 FROM marks k WHERE k.artist_key = a.artist_key
+                 AND k.title_key = a.title_key AND k.mark = 'owned')""").fetchall()
+    found = failures = 0
+    for album in todo:
+        try:
+            group = musicbrainz.find_release_group(album["artist"], album["title"])
+        except SourceError as error:
+            failures += 1
+            progress(f"Could not look up {album['title']}: {error}")
+            if failures >= 3:
+                break
+            continue
+        if group and group["primary"] == "Album":
+            conn.execute("UPDATE albums SET mbid = ? WHERE id = ?", (group["mbid"], album["id"]))
+            found += 1
+    conn.commit()
+    return found

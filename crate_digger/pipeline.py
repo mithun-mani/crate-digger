@@ -68,6 +68,8 @@ def run(conn: sqlite3.Connection, config, steps, progress=lambda message: None,
                     continue
                 records = Discogs(http, config.discogs_token, config.currency).vinyl_collection()
                 progress(f"Your Discogs collection: {library.mark_discogs_owned(conn, records)} records")
+                covers = library.find_cover_ids(conn, mb)
+                progress(f"Found cover art for {covers} of them")
             elif step == "classics":
                 if not config.discogs_token:
                     raise SourceError("Set discogs_token in config.toml to check prices")

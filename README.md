@@ -86,17 +86,13 @@ python3 -m venv .venv
 ```
 
 Open the Lyrics tab, pick the input (microphone, or line-in from your preamp)
-and press Listen. The app identifies the song once, then stops sending audio. It
-checks again only when something happens: after a gap between tracks, when a
-track reaches its expected end, or when you press Listen again (use that after
-a skip or lifting the needle). Records are assumed to play through, so once the
-album is known the next track follows on its own and is verified once. Stop
-closes the microphone.
+and press Listen. Choosing the record on the turntable lets the app move to the
+next track after a gap, and lets you click any track to follow it by hand.
 
 Identification uses `shazamio`, an **unofficial**, reverse engineered Shazam
 client. It is free, but it is not endorsed by Shazam and could stop working.
 The rest of the app does not depend on it. Expect timing within about half a
-second; the -0.25s and +0.25s buttons correct the rest.
+second; the -0.5s and +0.5s buttons correct the rest.
 
 ## How picks are scored
 

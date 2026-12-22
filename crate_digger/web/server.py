@@ -37,8 +37,6 @@ class App:
                  transport=None, demo=False):
         self.demo = demo
         self.job = Job(db_path, config)
-        self._recognizer_lock = threading.Lock()
-        self._recognizer_instance = None
         self.db_path = db_path
         self.config = config
         self.recognizer_factory = recognizer_factory
@@ -60,12 +58,6 @@ class App:
         finally:
             conn.close()
         self.covers.prefetch(mbids)
-
-    def _recognizer(self):
-        with self._recognizer_lock:
-            if self._recognizer_instance is None:
-                self._recognizer_instance = self.recognizer_factory()
-            return self._recognizer_instance
 
     def _http(self, conn):
         extra = {"transport": self.transport} if self.transport else {}
@@ -156,10 +148,7 @@ class App:
 
     def post(self, conn, path: str, body: bytes) -> object:
         if path == "/api/identify":
-            try:
-                match = self._recognizer().identify(body)
-            except recognize.RecognizerSlow:
-                return {"match": None, "slow": True}
+            match = self.recognizer_factory().identify(body)
             if match:
                 match["cover"] = self.covers.store_art(match.pop("art", None))
             return {"match": match}

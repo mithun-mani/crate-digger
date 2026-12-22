@@ -135,3 +135,17 @@ class JobTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoverIdTests(unittest.TestCase):
+    def test_owned_albums_get_cover_ids(self):
+        from crate_digger import library, db
+        conn = db.connect(":memory:")
+        library.mark_discogs_owned(conn, [("Band", "Record")])
+
+        class Fake:
+            def find_release_group(self, artist, title):
+                return {"mbid": "m-1", "primary": "Album"}
+
+        self.assertEqual(library.find_cover_ids(conn, Fake(), lambda *_: None), 1)
+        self.assertEqual(conn.execute("SELECT mbid FROM albums").fetchone()[0], "m-1")
