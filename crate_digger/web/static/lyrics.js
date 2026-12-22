@@ -299,12 +299,9 @@
   function draw() {
     highlight();
     if (!audio) {
-      // Nothing to hear, so a quiet motion stands in while a song is shown.
-      const t = performance.now() / 1000;
-      paintBars(song ? Uint8Array.from({ length: 64 }, (_, i) =>
-        40 + 28 * Math.sin(t * 1.6 + i * 0.5) * Math.sin(t * 0.7 + i * 0.13)) : null);
+      paintBars(null);
       $("art").parentElement.style.transform = "";
-      if (song) requestAnimationFrame(draw); else drawing = false;
+      drawing = false;
       return;
     }
     const data = new Uint8Array(audio.analyser.frequencyBinCount);
