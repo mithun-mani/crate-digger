@@ -6,7 +6,10 @@
   // A short clip is tried first; longer ones only if it finds nothing.
   const CLIP_STEPS = [4, 7, 10];
   const SEND_RATE = 16000;
-  const RECHECK_SECONDS = 25;
+  // Pause after a track starts before checking it, so the needle noise is skipped.
+  const SETTLE_SECONDS = 2;
+  // A gap this close to the end of a track means the next track is starting.
+  const NEAR_END_SECONDS = 12;
   const LEAD_KEY = "crate-lyrics-lead";
   const SILENCE_LEVEL = 0.008;
   const SILENCE_SECONDS = 1.5;
@@ -23,8 +26,8 @@
   let clipStart = null;      // when the first recorded sample was played
   let recorded = 0;          // samples recorded for the clip so far
   let quietSince = null;
-  let needsCheck = false;
-  let lastCheck = 0;
+  let checkAt = null;        // when to identify next, or null to stay quiet
+  let predicted = false;     // the current track was assumed, not heard yet
   let busy = false;
   let currentLine = -1;
   let requestId = 0;
@@ -133,7 +136,7 @@
       song.speed = speed;
       return;
     }
-    song = { title, artist, lines: [], startedAt, speed };
+    song = { title, artist, lines: [], startedAt, speed, duration };
     currentLine = -1;
     $("now").textContent = title;
     $("by").textContent = [artist, album].filter(Boolean).join(" · ");
@@ -174,7 +177,8 @@
   async function identify() {
     if (busy || !audio) return;
     busy = true;
-    needsCheck = false;
+    checkAt = null;
+    $("listen").textContent = "Listening";
     const { context } = audio;
     chunks = [];
     clipStart = null;
@@ -190,35 +194,64 @@
       }
     } catch (error) {
       status(error.message);
-      if (error.status === 501) stopChecking();   // identification not installed
     } finally {
-      chunks = null;
+      chunks = null;         // stop recording once there is an answer
       busy = false;
-      lastCheck = now();
+      $("listen").textContent = "Listen";
     }
   }
 
-  function matched(match) {
-    const index = tracklist.findIndex(t => loose(t.title) === loose(match.title));
-    if (index >= 0) {
-      trackIndex = index;
-      [...$("tracks").children].forEach((li, i) => li.firstChild.classList.toggle("active", i === index));
+  async function matched(match) {
+    const known = recordFor(match.artist, match.album);
+    // A record we know gives the track list, so the next tracks can follow on their own.
+    if (known && $("record").value !== known.value) {
+      $("record").value = known.value;
+      await loadRecord();
     }
+    const index = tracklist.findIndex(t => loose(t.title) === loose(match.title));
+    if (index >= 0) markTrack(index);
     const record = recordFor(match.artist, match.album);
     // Only count the selected record if the music is actually on it.
     if (record && (index >= 0 || !$("record").value)) {
-      logSpin(record.value);
+      if (!predicted || trackIndex !== index) logSpin(record.value);
       if (record.dataset.mbid) showArt(record);
       else if (match.cover) showArtById(match.cover);
     } else if (match.cover) {
       showArtById(match.cover);   // not a record we know, so use the art Shazam sent
     }
+    predicted = false;
     show(match.title, match.artist, match.album, clipStart - match.offset,
          match.speed, index >= 0 ? tracklist[index].seconds : null);
   }
 
-  let checking = true;
-  const stopChecking = () => { checking = false; };
+  function markTrack(index) {
+    trackIndex = index;
+    [...$("tracks").children].forEach((li, i) => li.firstChild.classList.toggle("active", i === index));
+  }
+
+  // An LP is played through, so the next track follows the current one. It is checked
+  // once afterwards in case the needle was moved instead.
+  function advance(startedAt) {
+    if (trackIndex < 0 || trackIndex + 1 >= tracklist.length) return false;
+    predicted = true;
+    selectTrack(trackIndex + 1, startedAt);
+    checkAt = now() + SETTLE_SECONDS + 3;
+    return true;
+  }
+
+  // The music is heard again after a gap: a new track, a skip, or a new side.
+  function soundResumed() {
+    const left = song && song.duration ? song.duration - (position() - lead) : null;
+    if (left !== null && left < NEAR_END_SECONDS && advance(now())) return;
+    checkAt = now() + SETTLE_SECONDS;
+  }
+
+  // Tracks that run on without a gap are followed by the clock.
+  function followClock() {
+    if (!song || !song.duration || busy) return;
+    const over = position() - lead - song.duration;
+    if (over > 1) advance(song.startedAt + song.duration / (1 + song.speed));
+  }
 
   // A gap followed by sound means the next track has started.
   function watchSilence(level) {
@@ -226,12 +259,7 @@
       quietSince ??= now();
       return;
     }
-    if (quietSince !== null && now() - quietSince >= SILENCE_SECONDS) {
-      if (trackIndex >= 0 && trackIndex + 1 < tracklist.length && song) {
-        selectTrack(trackIndex + 1, now());
-      }
-      needsCheck = true;
-    }
+    if (quietSince !== null && now() - quietSince >= SILENCE_SECONDS) soundResumed();
     quietSince = null;
   }
 
@@ -330,9 +358,8 @@
     source.connect(processor);
     processor.connect(context.destination);   // outputs silence
     audio = { context, stream, analyser, processor };
-    checking = true;
-    needsCheck = true;    // identify right away
-    $("listen").textContent = "Stop";
+    checkAt = now();       // identify right away
+    $("stop").hidden = false;
     $("lyrics").classList.add("listening");
     listInputs();
     draw();
@@ -342,6 +369,9 @@
     audio.stream.getTracks().forEach(t => t.stop());
     audio.context.close();
     audio = null;
+    chunks = null;
+    checkAt = null;
+    $("stop").hidden = true;
     $("listen").textContent = "Listen";
     $("lyrics").classList.remove("listening");
     requestAnimationFrame(draw);
@@ -358,11 +388,19 @@
   }
 
   setInterval(() => {
-    if (audio && checking && (needsCheck || now() - lastCheck > RECHECK_SECONDS)) identify();
+    followClock();
+    if (audio && checkAt !== null && now() >= checkAt) identify();
     if (!audio) highlight();
-  }, 500);
+  }, 250);
 
-  $("listen").onclick = () => audio ? stop() : start().catch(e => status(`Cannot use the input: ${e.message}`));
+  // Listen asks again: right away if the mic is already open.
+  $("listen").onclick = () => {
+    if (!audio) return start().catch(e => status(`Cannot use the input: ${e.message}`));
+    if (busy) return;
+    predicted = false;
+    checkAt = now();
+  };
+  $("stop").onclick = () => audio && stop();
   $("input").onchange = () => { if (audio) { stop(); start(); } };
   const retime = change => {
     lead = Math.round((lead + change) * 100) / 100;
@@ -373,7 +411,7 @@
   $("later").onclick = () => retime(0.25);
 
   // Clicking a track starts its lyrics by hand, with or without listening.
-  $("record").onchange = async () => {
+  async function loadRecord() {
     trackIndex = -1;
     tracklist = [];
     $("tracks").replaceChildren();
@@ -392,7 +430,8 @@
     }
     $("tracks").replaceChildren(...tracklist.map((track, i) => el("li", {},
       el("button", { textContent: `${i + 1}. ${track.title}`, onclick: () => selectTrack(i, now()) }))));
-  };
+  }
+  $("record").onchange = loadRecord;
 
   // In full screen the controls fade out after a few seconds without movement.
   let calmTimer;
