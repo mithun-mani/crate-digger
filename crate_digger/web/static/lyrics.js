@@ -4,8 +4,7 @@
 // keeps its own clock between checks.
 (() => {
   // A short clip is tried first; longer ones only if it finds nothing.
-  const CLIP_STEPS = [4, 7, 10];
-  const SEND_RATE = 16000;
+  const CLIP_STEPS = [5, 8, 12];
   // Pause after a track starts before checking it, so the needle noise is skipped.
   const SETTLE_SECONDS = 2;
   // A gap this close to the end of a track means the next track is starting.
@@ -42,22 +41,6 @@
   };
   const position = () => (now() - song.startedAt) * (1 + song.speed) + lead;
   const loose = text => text.toLowerCase().replace(/\(.*?\)|\[.*?\]| - .*$/g, "").replace(/[^\p{L}\p{N}]/gu, "");
-
-  // Phone-quality audio is plenty for matching and uploads a third of the data.
-  function downsample(buffers, fromRate) {
-    const all = new Float32Array(buffers.reduce((n, b) => n + b.length, 0));
-    let at = 0;
-    for (const buffer of buffers) { all.set(buffer, at); at += buffer.length; }
-    const ratio = fromRate / SEND_RATE;
-    const out = new Float32Array(Math.floor(all.length / ratio));
-    for (let i = 0; i < out.length; i++) {
-      const from = Math.floor(i * ratio), to = Math.max(from + 1, Math.floor((i + 1) * ratio));
-      let sum = 0;
-      for (let k = from; k < to; k++) sum += all[k];
-      out[i] = sum / (to - from);
-    }
-    return out;
-  }
 
   function encodeWav(buffers, rate) {
     const length = buffers.reduce((sum, b) => sum + b.length, 0);
@@ -187,7 +170,7 @@
       for (const seconds of CLIP_STEPS) {
         while (audio && recorded < seconds * context.sampleRate) await wait(100);
         if (!audio) return;
-        const clip = encodeWav([downsample(chunks, context.sampleRate)], SEND_RATE);
+        const clip = encodeWav(chunks, context.sampleRate);
         const { match, slow } = await api("/api/identify", clip, true);
         if (!audio) return;
         if (match) return matched(match);
