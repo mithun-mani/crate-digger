@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import classics, discovery, enrich, ingest, matching, ranking
+from . import classics, discovery, enrich, ingest, library, matching, ranking
 from .sources.discogs import Discogs
 from .sources.http import Http, SourceError, prune_cache
 from .sources.listenbrainz import ListenBrainz
@@ -12,8 +12,8 @@ from .sources.musicbrainz import MusicBrainz
 
 # How far each step goes when run as part of a full update.
 DEFAULT_LIMITS = {"match": 300, "enrich": 150, "discover": 20, "prices": 75, "wishlist": 1000,
-                  "hunt": 100, "classics": 1000}
-STEPS = ("match", "enrich", "discover", "prices")
+                  "hunt": 100, "classics": 1000, "collection": 1}
+STEPS = ("collection", "match", "enrich", "discover", "prices")
 
 
 def import_history(conn: sqlite3.Connection, folder: str) -> str:
@@ -60,6 +60,14 @@ def run(conn: sqlite3.Connection, config, steps, progress=lambda message: None,
                 discogs = Discogs(http, config.discogs_token, config.currency)
                 done = enrich.update_prices(conn, discogs, size(step), progress, only=only)
                 progress(f"Priced {done} albums")
+            elif step == "collection":
+                if not config.discogs_token:
+                    if list(steps) == [step]:
+                        raise SourceError("Set discogs_token in config.toml to read your collection")
+                    progress("No Discogs token: skipping your collection.")
+                    continue
+                records = Discogs(http, config.discogs_token, config.currency).vinyl_collection()
+                progress(f"Your Discogs collection: {library.mark_discogs_owned(conn, records)} records")
             elif step == "classics":
                 if not config.discogs_token:
                     raise SourceError("Set discogs_token in config.toml to check prices")

@@ -151,7 +151,7 @@ button.link { background: none; border: 0; padding: 0; font-size: 12px; text-dec
   mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent); }
 #lines::-webkit-scrollbar { display: none; }
 #lines p { margin: 0 0 .5em; opacity: .3; transform-origin: left center;
-  transition: opacity .45s, filter .45s, transform .45s; }
+  transition: opacity .3s, filter .3s, transform .3s; }
 #lines p.current { opacity: 1; filter: none; transform: scale(1.03); }
 #lines p.note { font-size: .5em; font-weight: 500; opacity: .6; }
 #history { position: absolute; inset: auto 0 20px 0; }

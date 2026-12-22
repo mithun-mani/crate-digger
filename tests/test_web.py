@@ -1,3 +1,4 @@
+import hashlib
 import http.client
 import json
 import tempfile
@@ -15,7 +16,8 @@ from .support import FakeTransport
 
 class FakeRecognizer:
     def identify(self, wav):
-        return {"title": "Song", "artist": "Band", "offset": 12.0, "speed": 0.0}
+        return {"title": "Song", "artist": "Band", "offset": 12.0, "speed": 0.0,
+                "art": "https://is1-ssl.mzstatic.com/a.jpg"}
 
 
 class WebTests(unittest.TestCase):
@@ -26,7 +28,7 @@ class WebTests(unittest.TestCase):
         conn = db.connect(path)
         demo.build(conn, Path(cls.folder.name, "history"))
         conn.close()
-        transport = FakeTransport({"lrclib.net/api/search": [
+        transport = FakeTransport({"mzstatic.com": (200, {}, b"art"), "lrclib.net/api/search": [
             {"trackName": "Song", "artistName": "Band", "syncedLyrics": "[00:01.00]Hello"}]})
         app = App(path, Config(), recognizer_factory=FakeRecognizer, transport=transport)
         cls.server = LocalServer(("127.0.0.1", 0), make_handler(app))
@@ -71,10 +73,12 @@ class WebTests(unittest.TestCase):
 
     def test_lyrics_flow(self):
         records = self.request("GET", "/api/records")[1]
-        tracks = self.request("GET", f"/api/tracklist?album_id={records[0]['album_id']}")[1]
+        tracks = self.request("GET", f"/api/tracklist?album_id={records[0]['album_id']}")[1]["tracks"]
         self.assertGreater(len(tracks), 3)
         match = self.request("POST", "/api/identify", b"RIFF", {"X-Crate": "1"})[1]["match"]
         self.assertEqual(match["offset"], 12.0)
+        self.assertEqual(match["cover"], "s" + hashlib.sha1(b"https://is1-ssl.mzstatic.com/a.jpg").hexdigest()[:16])
+        self.assertIsNone(self.request("GET", "/api/cover/s0123456789abcdef")[0] == 200 or None)
         lyrics = self.request("GET", "/api/lyrics?artist=Band&title=Song")[1]
         self.assertEqual(lyrics["lines"], [{"time": 1.0, "text": "Hello"}])
 
@@ -90,7 +94,7 @@ class LyricsParsingTests(unittest.TestCase):
             {"metadata": [{"title": "Album", "text": "R"}]}]},
             "matches": [{"offset": 31.2, "timeskew": 0.01}]}
         self.assertEqual(recognize.parse_shazam(answer),
-                         {"title": "T", "artist": "A", "album": "R", "offset": 31.2, "speed": 0.01})
+                         {"title": "T", "artist": "A", "album": "R", "art": None, "offset": 31.2, "speed": 0.01})
         self.assertIsNone(recognize.parse_shazam({"matches": []}))
 
 

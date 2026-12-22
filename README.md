@@ -71,7 +71,8 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 - **Update:** import a history folder and refresh data without the terminal.
 - **Turntable:** full screen lyrics, and a log of records played. A logged record
   gives its artist a small boost in your picks. It is not marked as owned: keep
-  your collection in Discogs and load its CSV export with `collection`.
+  your collection in Discogs. `collection` (or Update) reads your vinyl
+  records straight from Discogs; it can also load a CSV export.
 
 ## Live lyrics
 

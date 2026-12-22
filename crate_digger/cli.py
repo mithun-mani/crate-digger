@@ -42,7 +42,8 @@ def _parser() -> argparse.ArgumentParser:
         add(name, help_text).add_argument("--limit", type=int, default=default)
     cmd = add("update", "import, then match, discover, enrich and price")
     cmd.add_argument("folder", nargs="?")
-    add("collection", "mark a Discogs collection CSV as owned").add_argument("csv")
+    cmd = add("collection", "mark your Discogs records as owned (from Discogs, or a CSV)")
+    cmd.add_argument("csv", nargs="?", help="a collection export; without it, Discogs is read directly")
     add("review", "list releases that need a manual fix")
     cmd = add("recommend", "show ranked picks")
     cmd.add_argument("--sort", choices=ranking.SORTS, default="best")
@@ -119,7 +120,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("match", "discover", "enrich", "prices", "update", "classics"):
             _update_steps(args.command, getattr(args, "limit", None), conn, config)
         if args.command == "collection":
-            print(f"Marked {library.import_discogs_csv(conn, args.csv)} records as owned")
+            if args.csv:
+                print(f"Marked {library.import_discogs_csv(conn, args.csv)} records as owned")
+            else:
+                pipeline.run(conn, config, ["collection"], _say)
         if args.command == "review":
             for item in matching.review_list(conn):
                 print(f"{item['plays']:4} plays  {item['artist']}: {item['album']}")

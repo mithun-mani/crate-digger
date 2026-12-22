@@ -6,10 +6,12 @@ under a size limit by dropping the covers that were shown longest ago.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import threading
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -19,6 +21,9 @@ _MBID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 _URL = "https://coverartarchive.org/release-group/{}/front-250"
 _DISCOGS_ID = re.compile(r"d\d+")  # classics use the art Discogs sent with prices
 _DISCOGS_HOST = "https://i.discogs.com/"
+_SHAZAM_ID = re.compile(r"s[0-9a-f]{16}")  # art Shazam sent for a song, saved when matched
+_ART_HOSTS = (".mzstatic.com", ".shazam.com")
+MAX_ART_BYTES = 2 * 1024 * 1024
 MAX_BYTES = 100 * 1024 * 1024  # thousands of covers at about 30 KB each
 RETRY_MISSING_AFTER = 30 * 86_400  # art may have been added since
 ABANDONED_AFTER = 3600  # a half written file this old will never be finished
@@ -46,7 +51,8 @@ class CoverCache:
 
     def get(self, mbid: str) -> bytes | None:
         """The image, or None if there is none or it cannot be fetched now."""
-        if not (_MBID.fullmatch(mbid) or _DISCOGS_ID.fullmatch(mbid)):
+        if not (_MBID.fullmatch(mbid) or _DISCOGS_ID.fullmatch(mbid)
+                or _SHAZAM_ID.fullmatch(mbid)):
             return None
         with self._lock:
             download = self._downloads.setdefault(mbid, threading.Lock())
@@ -61,6 +67,8 @@ class CoverCache:
             return data
         except FileNotFoundError:
             pass
+        if _SHAZAM_ID.fullmatch(mbid):
+            return None  # only ever saved by store_art, never fetched from the address bar
         if missing.exists() and time.time() - missing.stat().st_mtime < RETRY_MISSING_AFTER:
             return None
         url = _URL.format(mbid)
@@ -82,6 +90,28 @@ class CoverCache:
         partial.replace(image)
         missing.unlink(missing_ok=True)
         return body
+
+    def store_art(self, url: str) -> str | None:
+        """Save cover art that Shazam named and return its id, or None."""
+        parts = urllib.parse.urlsplit(url or "")
+        if parts.scheme != "https" or not (parts.hostname or "").endswith(_ART_HOSTS):
+            return None
+        cover_id = "s" + hashlib.sha1(url.encode()).hexdigest()[:16]
+        target = self.folder / f"{cover_id}.img"
+        if target.is_file():
+            os.utime(target)
+            return cover_id
+        try:
+            status, _, body = self.transport(url, {"User-Agent": self.user_agent})
+        except SourceError:
+            return None
+        if status != 200 or not body or len(body) > MAX_ART_BYTES:
+            return None
+        self.folder.mkdir(parents=True, exist_ok=True)
+        partial = target.with_suffix(f".{os.getpid()}-{threading.get_ident()}")
+        partial.write_bytes(body)
+        partial.replace(target)
+        return cover_id
 
     def cleanup(self) -> int:
         """Remove leftovers, then the least recently shown covers over the limit."""

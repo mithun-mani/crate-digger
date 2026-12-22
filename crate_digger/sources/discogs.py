@@ -11,7 +11,7 @@ import re
 import statistics
 
 from ..normalize import display_name, similarity
-from .http import DAY
+from .http import DAY, SourceError
 
 BASE = "https://api.discogs.com"
 PRICE_MAX_AGE = 6 * 3600.0  # Discogs terms limit how stale shown prices may be.
@@ -52,6 +52,27 @@ class Discogs:
             f"{BASE}/{path}", params, max_age=max_age, cache_missing=cache_missing,
             headers={"Authorization": f"Discogs token={self.token}"},
         )
+
+    def vinyl_collection(self) -> list[tuple[str, str]]:
+        """(artist, title) of every vinyl record in the owner's collection.
+
+        CDs and tapes are skipped: owning one does not mean owning the record.
+        """
+        me = self._get("oauth/identity", max_age=0) or {}
+        if not me.get("username"):
+            raise SourceError("Discogs did not say whose token this is")
+        owned, page = [], 1
+        while True:
+            data = self._get(f"users/{me['username']}/collection/folders/0/releases",
+                             max_age=0, per_page=100, page=page) or {}
+            for item in data.get("releases", []):
+                info = item.get("basic_information") or {}
+                formats = {f.get("name") for f in info.get("formats") or []}
+                if "Vinyl" in formats and info.get("artists") and info.get("title"):
+                    owned.append((info["artists"][0]["name"], info["title"]))
+            if page >= (data.get("pagination") or {}).get("pages", 1):
+                return owned
+            page += 1
 
     def find_master(self, artist: str, title: str) -> int | None:
         """The album with this name that most people own.

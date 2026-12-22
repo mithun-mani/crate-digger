@@ -253,7 +253,7 @@ document.querySelectorAll("[data-steps]").forEach(button => {
 document.getElementById("import-form").onsubmit = event => {
   event.preventDefault();
   const folder = event.target.elements.folder.value.trim();
-  if (folder) startUpdate(["match", "enrich", "discover", "prices"], folder);
+  if (folder) startUpdate(["collection", "match", "enrich", "discover", "prices"], folder);
 };
 document.getElementById("check-wishlist").onclick = () => {
   document.querySelector("[data-view=update]").click();
