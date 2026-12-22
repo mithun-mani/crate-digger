@@ -269,6 +269,7 @@ document.querySelectorAll("nav button").forEach(button => {
   button.onclick = () => {
     document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === button));
     document.querySelectorAll("main").forEach(m => { m.hidden = m.id !== button.dataset.view; });
+    button.scrollIntoView({ block: "nearest", inline: "center" });
   };
 });
 filters.onsubmit = event => event.preventDefault();

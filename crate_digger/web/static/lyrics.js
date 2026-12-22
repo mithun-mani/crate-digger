@@ -50,7 +50,7 @@
 
   async function loadSpins() {
     const spins = await api("/api/spins");
-    $("history").hidden = !spins.length;
+    $("history").hidden = !spins.length || $("lyrics").classList.contains("playing");
     $("spins").replaceChildren(...spins.map(s => el("li", { textContent:
       `${s.artist}: ${s.title} · ${s.plays} play${s.plays === 1 ? "" : "s"}, last ` +
       new Date(s.last_played * 1000).toLocaleDateString() })));
@@ -77,8 +77,13 @@
 
   function showArt(option) {
     const mbid = option?.dataset.mbid;
-    $("art").hidden = !mbid;
-    if (mbid) $("art").src = `/api/cover/${encodeURIComponent(mbid)}`;
+    const source = mbid ? `/api/cover/${encodeURIComponent(mbid)}` : "";
+    $("art").hidden = !source;
+    if (source) {
+      $("art").src = source;
+      $("backdrop").src = source;
+    }
+    $("backdrop").classList.toggle("on", Boolean(source));
   }
 
   async function show(title, artist, album, startedAt, speed, duration) {
@@ -92,7 +97,10 @@
     song = { title, artist, lines: [], startedAt, speed };
     currentLine = -1;
     nudge = 0;
-    $("now").textContent = `${artist}: ${title}`;
+    $("now").textContent = title;
+    $("by").textContent = [artist, album].filter(Boolean).join(" · ");
+    $("lyrics").classList.add("playing");
+    $("history").hidden = true;
     $("lines").replaceChildren();
     const query = new URLSearchParams({ artist, title, album: album || "" });
     if (duration) query.set("duration", duration);
@@ -104,7 +112,11 @@
         : lyrics.instrumental ? ["Instrumental"]
         : lyrics.plain ? ["(no timing available)", ...lyrics.plain.split("\n")]
         : ["No lyrics found"];
-      $("lines").replaceChildren(...text.map(t => el("p", { textContent: t })));
+      const notes = !lyrics.lines.length;
+      $("lines").replaceChildren(...text.map(t => el("p", { textContent: t,
+        className: notes ? "note current" : "" })));
+      $("lines").scrollTop = 0;
+      focusLines(-1);
     } catch (error) {
       status(error.message);
     }
@@ -178,37 +190,72 @@
     quietSince = null;
   }
 
+  // Apple Music style: the sung line is bright and centered, the rest fade and blur.
+  function focusLines(index) {
+    const lines = $("lines");
+    [...lines.children].forEach((line, i) => {
+      if (line.classList.contains("note")) return;
+      const distance = Math.abs(i - index);
+      line.classList.toggle("current", i === index);
+      line.style.filter = index < 0 || distance === 0 ? "none" : `blur(${Math.min(3, distance * 0.7)}px)`;
+    });
+    const line = lines.children[index];
+    if (line) lines.scrollTo({ top: line.offsetTop - lines.clientHeight * 0.3, behavior: "smooth" });
+  }
+
   function highlight() {
     if (!song || !song.lines.length) return;
     const at = position();
     let index = -1;
     while (index + 1 < song.lines.length && song.lines[index + 1].time <= at) index++;
     if (index === currentLine) return;
-    const paragraphs = $("lines").children;
-    paragraphs[currentLine]?.classList.remove("current");
     currentLine = index;
-    const line = paragraphs[index];
-    if (line) {
-      line.classList.add("current");
-      $("lines").scrollTo({ top: line.offsetTop - $("lines").offsetTop - $("lines").clientHeight / 2,
-                            behavior: "smooth" });
+    focusLines(index);
+  }
+
+  const BARS = 44;
+  const levels = new Float32Array(BARS);
+  let pulse = 0;
+
+  function paintBars(data) {
+    const canvas = $("bars");
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.clientWidth && canvas.width !== Math.round(canvas.clientWidth * ratio)) {
+      canvas.width = Math.round(canvas.clientWidth * ratio);
+      canvas.height = Math.round(canvas.clientHeight * ratio);
+    }
+    const paint = canvas.getContext("2d");
+    paint.clearRect(0, 0, canvas.width, canvas.height);
+    const gap = canvas.width / BARS;
+    const width = Math.max(2, gap * 0.55);
+    paint.fillStyle = "rgba(255,255,255,0.85)";
+    for (let i = 0; i < BARS; i++) {
+      // Low and mid frequencies carry the music, so only those are shown.
+      const from = Math.floor(i * 0.9);
+      let sum = 0;
+      for (let k = from; k < from + 2; k++) sum += data ? data[k] : 0;
+      const target = sum / 2 / 255;
+      levels[i] += (target - levels[i]) * (target > levels[i] ? 0.5 : 0.12);
+      const height = Math.max(width, levels[i] ** 1.3 * canvas.height);
+      paint.beginPath();
+      paint.roundRect(i * gap + (gap - width) / 2, (canvas.height - height) / 2, width, height, width / 2);
+      paint.fill();
     }
   }
 
   function draw() {
     highlight();
-    if (!audio) return;
+    if (!audio) {
+      paintBars(null);
+      $("art").parentElement.style.transform = "";
+      return;
+    }
     const data = new Uint8Array(audio.analyser.frequencyBinCount);
     audio.analyser.getByteFrequencyData(data);
-    const canvas = $("bars");
-    const paint = canvas.getContext("2d");
-    paint.clearRect(0, 0, canvas.width, canvas.height);
-    paint.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent");
-    const width = canvas.width / data.length;
-    data.forEach((value, i) => {
-      const height = value / 255 * canvas.height;
-      paint.fillRect(i * width, canvas.height - height, width - 1, height);
-    });
+    paintBars(data);
+    const bass = (data[1] + data[2] + data[3] + data[4]) / 4 / 255;
+    pulse += (bass - pulse) * 0.25;
+    $("art").parentElement.style.transform = `scale(${1 + pulse * 0.035})`;
     requestAnimationFrame(draw);
   }
 
@@ -222,7 +269,7 @@
     const context = new AudioContext();
     const source = context.createMediaStreamSource(stream);
     const analyser = context.createAnalyser();
-    analyser.fftSize = 128;
+    analyser.fftSize = 256;
     const processor = context.createScriptProcessor(4096, 1, 1);
     processor.onaudioprocess = event => {
       const samples = event.inputBuffer.getChannelData(0);
@@ -236,6 +283,7 @@
     checking = true;
     needsCheck = true;    // identify right away
     $("listen").textContent = "Stop";
+    $("lyrics").classList.add("listening");
     status("Listening...");
     listInputs();
     draw();
@@ -245,8 +293,10 @@
     audio.stream.getTracks().forEach(t => t.stop());
     audio.context.close();
     audio = null;
-    $("listen").textContent = "Start listening";
+    $("listen").textContent = "Listen";
+    $("lyrics").classList.remove("listening");
     status("Stopped.");
+    requestAnimationFrame(draw);
   }
 
   async function listInputs() {
@@ -286,9 +336,17 @@
       el("button", { textContent: `${i + 1}. ${track.title}`, onclick: () => selectTrack(i, now()) }))));
   };
 
-  $("fullscreen").onclick = () => $("lyrics").requestFullscreen();
-  $("lyrics").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); };
-  $("fullscreen").addEventListener("click", event => event.stopPropagation());
+  // In full screen the controls fade out after a few seconds without movement.
+  let calmTimer;
+  const wake = () => {
+    $("lyrics").classList.remove("calm");
+    clearTimeout(calmTimer);
+    if (document.fullscreenElement) calmTimer = setTimeout(() => $("lyrics").classList.add("calm"), 3000);
+  };
+  ["mousemove", "touchstart", "keydown", "click"].forEach(name => $("lyrics").addEventListener(name, wake));
+  document.addEventListener("fullscreenchange", wake);
+  $("fullscreen").onclick = () => document.fullscreenElement
+    ? document.exitFullscreen() : $("lyrics").requestFullscreen();
   loadSpins();
 
   api("/api/records").then(records => $("record").append(...records.map(r => {

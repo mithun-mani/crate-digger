@@ -2,27 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fa233b">
   <title>crate-digger</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="bar">
-      <h1>crate-digger</h1>
-      <nav>
-        <button data-view="picks" class="active">Picks</button>
-        <button data-view="bin">Bargains</button>
-        <button data-view="store">Store list</button>
-        <button data-view="wishlist">Wishlist <span id="wish-count"></span></button>
-        <button data-view="lyrics">Lyrics</button>
-        <button data-view="review" class="secondary">Review <span id="review-count"></span></button>
-        <button data-view="update" class="secondary">Update</button>
-      </nav>
-    </div>
-  </header>
+  <aside class="sidebar">
+    <div class="brand">crate-digger</div>
+    <nav>
+      <p class="group">Discover</p>
+        <button data-view="picks" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></svg><span class="label">Picks</span></button>
+        <button data-view="bin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5 12 4h7.5v7.5L11 20z"/><circle cx="15.5" cy="8.5" r="1.2"/></svg><span class="label">Bargains</span></button>
+        <button data-view="store"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span class="label">Store list</span></button>
+      <p class="group">Library</p>
+        <button data-view="wishlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span class="label">Wishlist</span><span class="count" id="wish-count"></span></button>
+        <button data-view="review"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/></svg><span class="label">Review</span><span class="count" id="review-count"></span></button>
+      <p class="group">Now playing</p>
+        <button data-view="lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h14"/></svg><span class="label">Lyrics</span></button>
+        <button data-view="update"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8a7.5 7.5 0 0 0-13-1.5L4.5 8M5 16a7.5 7.5 0 0 0 13 1.5l1.5-1.5M4.5 4v4h4M19.5 20v-4h-4"/></svg><span class="label">Update</span></button>
+    </nav>
+  </aside>
 
   <main id="picks">
+    <h2 class="title">Picks</h2>
     <form id="filters">
       <label>Sort
         <select name="sort">
@@ -66,6 +69,7 @@
   </main>
 
   <main id="bin" hidden>
+    <h2 class="title">Bargains</h2>
     <form id="bin-form" class="controls">
       <label>Each album under <select name="max_price">
         <option value="5">$5</option>
@@ -96,6 +100,7 @@
   </main>
 
   <main id="store" hidden>
+    <h2 class="title">Store list</h2>
     <div class="store-bar">
       <input id="store-search" type="search" placeholder="Search artist or album" aria-label="Search">
       <select id="store-sort" aria-label="Sort">
@@ -118,6 +123,7 @@
   </main>
 
   <main id="wishlist" hidden>
+    <h2 class="title">Wishlist</h2>
     <div class="controls">
       <button id="check-wishlist">Check prices now</button>
       <span class="meta">Set a target and it is marked when the lowest listing reaches it.</span>
@@ -126,6 +132,7 @@
   </main>
 
   <main id="update" hidden>
+    <h2 class="title">Update</h2>
     <p>Fetching runs in the background. You can keep browsing, and it is safe to run again.</p>
     <form id="import-form" class="controls">
       <label>Spotify history folder <input name="folder" placeholder="data/my_spotify_data" size="36"></label>
@@ -141,33 +148,45 @@
   </main>
 
   <main id="review" hidden>
+    <h2 class="title">Review</h2>
     <p>These releases could not be matched to a studio album. Type the album they belong to, or ignore them.</p>
     <ul id="review-list"></ul>
   </main>
 
   <main id="lyrics" hidden>
-    <section class="controls">
-      <label>Record on the turntable <select id="record"><option value="">Not selected</option></select></label>
-      <label>Input <select id="input"><option value="">Default microphone</option></select></label>
-      <button class="primary" id="listen">Start listening</button>
-      <button id="fullscreen">Full screen</button>
-      <span class="nudge">
+    <img id="backdrop" alt="">
+    <div class="stage">
+      <section class="deck">
+        <div class="art-frame">
+          <img id="art" alt="" hidden>
+          <div id="art-empty" aria-hidden="true">♪</div>
+        </div>
+        <div class="titles">
+          <h2 id="now">Not playing</h2>
+          <p id="by">Choose a record and press Listen</p>
+        </div>
+        <canvas id="bars" width="480" height="64" aria-hidden="true"></canvas>
+      </section>
+      <section class="words">
+        <div id="lines"><p class="note current">Lyrics appear here, in time with the record.</p></div>
+        <section id="history" hidden>
+          <h3>Recently on the turntable</h3>
+          <ul id="spins"></ul>
+        </section>
+      </section>
+    </div>
+    <div class="dock">
+      <ol id="tracks"></ol>
+      <div class="dock-bar">
+        <select id="record" aria-label="Record on the turntable"><option value="">Choose a record</option></select>
+        <select id="input" aria-label="Audio input"><option value="">Default microphone</option></select>
+        <button class="primary" id="listen">Listen</button>
         <button id="earlier" title="Lyrics are ahead of the music">-0.5s</button>
         <button id="later" title="Lyrics are behind the music">+0.5s</button>
-      </span>
-    </section>
-    <p id="status">Press start, then put the needle down.</p>
-    <div id="playing">
-      <img id="art" alt="" hidden>
-      <h2 id="now"></h2>
+        <button id="fullscreen" title="Full screen" aria-label="Full screen">⤢</button>
+      </div>
+      <p id="status">Press Listen, then put the needle down.</p>
     </div>
-    <ol id="tracks"></ol>
-    <div id="lines"></div>
-    <canvas id="bars" width="640" height="60"></canvas>
-    <section id="history" hidden>
-      <h3>Recently on the turntable</h3>
-      <ul id="spins"></ul>
-    </section>
   </main>
 
   <script src="app.js"></script>
