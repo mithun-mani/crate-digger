@@ -47,6 +47,15 @@ class App:
             lookup=lambda cover_id: classics.cover_url(classics.price_file(db_path), cover_id),
             **extra)
 
+    def warm_up_recognizer(self) -> None:
+        """Load the identification library now, so the first Listen is not slow."""
+        if self.recognizer_factory is not recognize.ShazamRecognizer:
+            return
+        try:
+            self.recognizer_factory()
+        except recognize.RecognizerUnavailable:
+            pass
+
     def prefetch_covers(self) -> None:
         conn = db.connect(self.db_path)
         try:
@@ -285,6 +294,7 @@ def serve(db_path, config, port: int = 8765, open_browser: bool = True,
     app = App(db_path, config, demo=demo)
     server = LocalServer(("127.0.0.1", port), make_handler(app))
     threading.Thread(target=app.prefetch_covers, daemon=True).start()
+    threading.Thread(target=app.warm_up_recognizer, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
     print(f"crate-digger is at {url} (Ctrl+C to stop)")
     if open_browser:
