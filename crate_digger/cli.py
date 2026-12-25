@@ -32,7 +32,7 @@ def _parser() -> argparse.ArgumentParser:
     cmd.add_argument("folder", nargs="?", default="data/synthetic")
     cmd.add_argument("--plays", type=int, default=6000)
     cmd = add("import", "load a Spotify Extended Streaming History folder")
-    cmd.add_argument("folder")
+    cmd.add_argument("folder", nargs="+", help="the folder; spaces in the name are fine")
     for name, help_text, default in (
         ("match", "match releases to albums with MusicBrainz", 300),
         ("discover", "find related albums (artists to look around)", 20),
@@ -41,7 +41,7 @@ def _parser() -> argparse.ArgumentParser:
     ):
         add(name, help_text).add_argument("--limit", type=int, default=default)
     cmd = add("update", "import, then match, discover, enrich and price")
-    cmd.add_argument("folder", nargs="?")
+    cmd.add_argument("folder", nargs="*", help="a history folder to import first")
     cmd = add("collection", "mark your Discogs records as owned (from Discogs, or a CSV)")
     cmd.add_argument("csv", nargs="?", help="a collection export; without it, Discogs is read directly")
     add("review", "list releases that need a manual fix")
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
             count = demo.build(conn, Path(db_path).parent / "history")
             print(f"Sample library ready with {count} picks. Run: python3 -m crate_digger serve --demo")
         elif args.command == "import" or (args.command == "update" and args.folder):
-            print(pipeline.import_history(conn, args.folder))
+            print(pipeline.import_history(conn, " ".join(args.folder)))
         if args.command in ("match", "discover", "enrich", "prices", "update", "classics"):
             _update_steps(args.command, getattr(args, "limit", None), conn, config)
         if args.command == "collection":

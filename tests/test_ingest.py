@@ -35,6 +35,20 @@ class IngestTests(unittest.TestCase):
     def write(self, name, records):
         Path(self.folder.name, name).write_text(json.dumps(records), encoding="utf-8")
 
+    def test_newer_export_album_field(self):
+        raw = play()
+        raw["master_metadata_album_album_name"] = raw.pop("master_metadata_album_name")
+        row, reason = ingest.clean_play(raw)
+        self.assertEqual((reason, row["album"]), ("kept", "Tourist History"))
+
+    def test_folder_names_with_spaces_and_nesting(self):
+        with tempfile.TemporaryDirectory() as folder:
+            nested = Path(folder, "My Data", "Spotify Extended Streaming History")
+            nested.mkdir(parents=True)
+            (nested / "Streaming_History_Audio_2020.json").write_text("[]")
+            found = ingest.history_files(f' "{Path(folder, "My Data")}" ')
+            self.assertEqual(len(found), 1)
+
     def test_filters_and_start_time(self):
         self.write("Streaming_History_Audio_2026.json", [
             play(),

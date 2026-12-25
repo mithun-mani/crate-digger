@@ -15,7 +15,8 @@ MIN_MS_PLAYED = 30_000
 
 def history_files(folder: str | Path) -> list[Path]:
     """Audio history files anywhere under the folder. Video files are ignored."""
-    return sorted(Path(folder).rglob("Streaming_History_Audio*.json"))
+    path = Path(str(folder).strip().strip("\"'")).expanduser()
+    return sorted(path.rglob("Streaming_History_Audio*.json"))
 
 
 def clean_play(raw: dict) -> tuple[dict | None, str]:
@@ -26,7 +27,8 @@ def clean_play(raw: dict) -> tuple[dict | None, str]:
     """
     track = raw.get("master_metadata_track_name")
     artist = raw.get("master_metadata_album_artist_name")
-    album = raw.get("master_metadata_album_name")
+    # Spotify's newer exports call the album field master_metadata_album_album_name.
+    album = raw.get("master_metadata_album_album_name") or raw.get("master_metadata_album_name")
     if not (track and artist and album):
         return None, "podcast_or_no_metadata"
     ms_played = raw.get("ms_played") or 0
