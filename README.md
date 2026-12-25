@@ -17,14 +17,20 @@ The sample library is synthetic. Its prices are invented and labeled as such.
 ## Use your own history
 
 1. Request your **Extended Streaming History** from Spotify (Account, Privacy
-   settings). Unzip it into `data/`.
+   settings). Unzip it into `data/`. Any folder layout works, including nested
+   folders and names with spaces, because every `Streaming_History_Audio*.json`
+   file underneath is found. Podcast, audiobook and video files are ignored.
 2. Copy `config.example.toml` to `config.toml` and fill in what you have.
 3. Run everything, then open the app:
 
 ```sh
-python3 -m crate_digger update data/my_spotify_data
+python3 -m crate_digger update data/Spotify\ Extended\ Streaming\ History
 python3 -m crate_digger serve
 ```
+
+Quote the folder or escape its spaces, or leave them bare: the command joins what
+you type. You can also paste the folder on the Update tab. The username, IP
+address and device details in the export are never copied into the database.
 
 MusicBrainz allows about one request per second, so the first run takes a
 while. It is safe to stop and run again: answers are cached and progress is
@@ -44,10 +50,11 @@ Run as `python3 -m crate_digger <command>`. Add `--help` for options.
 | Command | What it does |
 | --- | --- |
 | `update [folder]` | Import, match, discover, fetch details and prices |
+| `collection` | Sync your vinyl from Discogs (needs `discogs_token`) |
 | `import`, `match`, `discover`, `enrich`, `prices` | The same steps one at a time |
 | `recommend` | Ranked picks in the terminal, with filters and `--why` |
 | `review` | Releases that could not be matched (fix them in the web app) |
-| `collection file.csv` | Mark a Discogs collection export as owned |
+| `collection file.csv` | Mark a Discogs collection export as owned, without the token |
 | `classics` | Check what the dollar bin classics go for on Discogs |
 | `budget 100` | The best set of albums for that amount |
 | `serve` | The web app |
@@ -87,12 +94,13 @@ python3 -m venv .venv
 
 Open the Lyrics tab, pick the input (microphone, or line-in from your preamp)
 and press Listen. Choosing the record on the turntable lets the app move to the
-next track after a gap, and lets you click any track to follow it by hand.
+next track after a gap, and lets you click any track to follow it by hand. When
+a track is due to end, the next one's lyrics are shown ahead of the change.
 
 Identification uses `shazamio`, an **unofficial**, reverse engineered Shazam
 client. It is free, but it is not endorsed by Shazam and could stop working.
 The rest of the app does not depend on it. Expect timing within about half a
-second; the -0.5s and +0.5s buttons correct the rest.
+second; the -0.25s and +0.25s buttons correct the rest and the setting is remembered.
 
 ## How picks are scored
 
